@@ -69,6 +69,10 @@ MLflow's own scikit-learn format was not used, because `HourlyRidge` is not a sc
 - **The right to push** to the `state` branch with the token of the job. The branch does not exist yet: the first run creates it.
 - **The schedule over time.** GitHub can delay or drop a run, and stops schedules after 60 days without activity. Whether the weekly push counts as activity was not checked.
 
+## First real run
+
+The first start of the weekly job, on 31 December 2026, [failed](https://github.com/Ghaith-Saidani/elec-fr-mlops/actions/runs/52876486215) and saved nothing. The job wrote its log inside the repository, and `train` refuses to run when a file is not committed. The log now goes to the temporary folder of the job. CI had missed it because it did not write a log.
+
 ## Known limits
 
 - Smart App Control, on the Windows PC used here, blocked `pytest.exe` once. `python -m pytest` and `python -m mlflow` worked.
