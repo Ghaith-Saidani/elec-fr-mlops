@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "elec-fr-mlops"
+version = "0.1.0"
+description = "MLOps layer for the French electricity demand forecast"
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+dependencies = [
+    # The only place where the version of elec-fr-platform is chosen.
+    "elec-fr @ git+https://github.com/Ghaith-Saidani/elec-fr-platform@f4a5e48f001297ff777b4bd26e7974d17cf7e520",
+    "pandas>=3.0,<4",
+    "requests>=2.34,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9.2,<10", "ruff==0.17.8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = ["replay: replays a full year on the real public data (needs network, about 30 s)"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
