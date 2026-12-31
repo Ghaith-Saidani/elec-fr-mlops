@@ -90,6 +90,12 @@ With the folders `state` and `bundle` of the section above:
 
 The API answers at <http://127.0.0.1:30080/docs>. `status` fails if the version that answers is not the champion.
 
+Add Prometheus and Grafana, then open <http://127.0.0.1:30030>. With `--check bundle`, it also sends requests and checks that every panel has a value:
+
+```powershell
+.venv\Scripts\python -m elec_mlops cluster monitoring
+```
+
 Return to the image before the last update, and delete the cluster:
 
 ```powershell

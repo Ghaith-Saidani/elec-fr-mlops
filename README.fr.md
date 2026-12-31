@@ -24,13 +24,15 @@ flowchart TB
     DATA --> WATCH
     WATCH --> ISSUES[Issues GitHub]
     WATCH --> PAGE[Page d'état]
+    PAGE --> GRAFANA[Prometheus et Grafana]
+    API --> GRAFANA
     ROLL[Retour arrière, une commande] --> CHAMP
 ```
 
 - **Suivre.** Chaque entraînement enregistre ses données, son code et son résultat dans MLflow. Chaque version peut être réentraînée à partir de cette trace, avec des prévisions identiques.
 - **Comparer.** Chaque lundi, un challenger doit battre le champion de 3 % sur un an, sans perte importante les jours froids ou fériés. Chaque décision est enregistrée, refus compris.
 - **Servir.** Le champion est inclus dans une image Docker. Deux réplicas répondent dans un cluster Kubernetes local.
-- **Surveiller.** Chaque jour, trois détecteurs distinguent les entrées fausses, les erreurs plus fortes et les données corrigées. Un problème ouvre une issue GitHub, qui se ferme quand il est terminé.
+- **Surveiller.** Prometheus et Grafana montrent le trafic de chaque réplica et l'erreur réelle. Chaque jour, trois détecteurs distinguent les entrées fausses, les erreurs plus fortes et les données corrigées. Un problème ouvre une issue GitHub, qui se ferme quand il est terminé.
 
 ## Résultats
 
@@ -51,7 +53,6 @@ Tout ce qui suit vient d'une **simulation sur des jours passés ou d'un test, pa
 - **Aucune erreur réelle n'est connue.** La première prévision réelle concerne le 1er janvier 2027.
 - **Aucun modèle n'a été promu**, car aucun challenger n'était meilleur. Les tests montrent qu'un meilleur modèle passerait.
 - **Un retour arrière du vrai champion.** Il n'y a eu qu'un seul champion. Le retour arrière est testé dans la CI, sur les données réelles.
-- **Prometheus et Grafana ne sont pas encore en place.** L'API publie déjà ses métriques.
 
 ## Choix techniques
 
@@ -62,6 +63,7 @@ Tout ce qui suit vient d'une **simulation sur des jours passés ou d'un test, pa
 | Décisions | Des règles dans un petit module Python | Faciles à lire et à tester |
 | Service | FastAPI, une image Docker par champion | Un retour arrière est un retour arrière Kubernetes normal |
 | Cluster | kind, fichiers Kubernetes simples | Gratuit, et identique sous Windows et dans la CI |
+| Supervision | Prometheus et Grafana, tableaux de bord en fichiers | Un nouveau cluster les affiche sans étape manuelle |
 | Planification, alertes et page | GitHub Actions, Issues et Pages | Gratuits, sans serveur |
 | Dérive | Détecteurs du projet | Les outils généraux ont tendance à prendre les saisons pour une dérive |
 
@@ -88,12 +90,13 @@ Chaque pull request lance, sur les vraies données publiques :
 - deux semaines d'entraînement, une actualisation et un retour arrière, enregistrés dans un dépôt temporaire ;
 - un modèle entraîné sur un système puis réentraîné sur l'autre ;
 - l'API comparée au backtest, pour chaque jour de deux années ;
-- un nouveau cluster Kubernetes : mise à jour, retour arrière et image cassée, pendant que des clients envoient des requêtes.
+- un nouveau cluster Kubernetes : mise à jour, retour arrière et image cassée, pendant que des clients envoient des requêtes ;
+- chaque panneau des tableaux de bord, interrogé à travers Grafana.
 
 ## Limites
 
 - **Le modèle lui-même n'est pas nouveau.** Les variables et les modèles viennent d'elec-fr-platform. Ce projet porte sur ce qui les entoure.
-- **Le cluster est une démonstration.** Il tourne sur un ordinateur ou dans la CI. Seule la page d'état est publique.
+- **Le cluster et Grafana sont une démonstration.** Ils tournent sur un ordinateur ou dans la CI. Seule la page d'état est publique.
 - **Rien ne déploie un nouveau champion dans le cluster automatiquement.** Il faut deux commandes.
 - **Le planificateur de GitHub ne garantit rien.** Une prévision réelle manquée reste manquante.
 - **Peu d'historique.** La dernière année compte 20 jours froids et 11 jours fériés, et la référence pour la dérive repose sur la seule année 2025.
@@ -116,7 +119,7 @@ Ces documents sont en anglais.
 - [Plan, état et décisions](docs/plan.md)
 - [Origine de chaque chiffre](docs/numbers.md)
 - [Guide d'utilisation](docs/running.md) · [Ajouter un modèle](docs/adding-a-recipe.md) · [Format du rapport de dérive](docs/drift-report.md)
-- Rapports de phase : [0, fondations](docs/reports/phase-0-foundations.md) · [1, suivi](docs/reports/phase-1-tracking.md) · [2, champion](docs/reports/phase-2-champion.md) · [3, service](docs/reports/phase-3-serving.md) · [4, Kubernetes](docs/reports/phase-4-kubernetes.md) · [6, dérive](docs/reports/phase-6-drift.md) · [7, alertes](docs/reports/phase-7-alerts.md)
+- Rapports de phase : [0, fondations](docs/reports/phase-0-foundations.md) · [1, suivi](docs/reports/phase-1-tracking.md) · [2, champion](docs/reports/phase-2-champion.md) · [3, service](docs/reports/phase-3-serving.md) · [4, Kubernetes](docs/reports/phase-4-kubernetes.md) · [5, supervision](docs/reports/phase-5-monitoring.md) · [6, dérive](docs/reports/phase-6-drift.md) · [7, alertes](docs/reports/phase-7-alerts.md)
 
 ## Données et licences
 

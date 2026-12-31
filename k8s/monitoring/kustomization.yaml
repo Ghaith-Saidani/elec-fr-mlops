@@ -1,0 +1,17 @@
+# Prometheus and Grafana, beside the API. Applied by: python -m elec_mlops cluster monitoring
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: elec-fr
+resources:
+  - prometheus.yaml
+  - grafana.yaml
+# The name of each ConfigMap holds a hash of its content, so a changed file restarts the pod.
+configMapGenerator:
+  - name: prometheus
+    files: [prometheus.yml]
+  - name: grafana-source
+    files: [grafana-source.yaml]
+  - name: grafana-files
+    files: [grafana-files.yaml]
+  - name: grafana-dashboards
+    files: [dashboards/api.json, dashboards/live.json]

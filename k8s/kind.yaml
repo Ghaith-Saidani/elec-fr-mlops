@@ -9,3 +9,5 @@ nodes:
     # computer: the API has no password.
     extraPortMappings:
       - { containerPort: 30080, hostPort: 30080, listenAddress: 127.0.0.1 }
+      - { containerPort: 30030, hostPort: 30030, listenAddress: 127.0.0.1 } # Grafana
+      - { containerPort: 30090, hostPort: 30090, listenAddress: 127.0.0.1 } # Prometheus

@@ -245,6 +245,9 @@ jobs:
             | tee -a "$GITHUB_STEP_SUMMARY"
       # The version that answers must be the champion of the state.
       - run: python -m elec_mlops cluster status
+      # Every panel must have a value, asked through Grafana.
+      - run: |
+          python -m elec_mlops cluster monitoring --check bundle | tee -a "$GITHUB_STEP_SUMMARY"
       - if: failure()
         run: |
           kubectl="kubectl --kubeconfig .cache/kubeconfig -n elec-fr"

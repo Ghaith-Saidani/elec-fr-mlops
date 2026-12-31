@@ -15,6 +15,7 @@ from elec_mlops import (
     drift_report,
     export,
     live,
+    monitoring,
     replay,
     source,
     state,
@@ -133,6 +134,10 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     }.items():
         action = actions.add_parser(name, help=text)
         action.add_argument("--bundle", type=Path, default=export.FOLDER)
+    action = actions.add_parser("monitoring", help="add Prometheus and Grafana")
+    action.add_argument(
+        "--check", type=Path, metavar="BUNDLE", help="send requests and check that panels are full"
+    )
     actions.add_parser("rollback", help="return to the image before the last update")
     actions.add_parser(
         "status", parents=[in_state], help="compare the version that answers with the champion"
@@ -242,6 +247,11 @@ def run_cluster(arguments: argparse.Namespace) -> None:
             print(f"{cluster.deploy(arguments.bundle)} answers at {cluster.URL}")
         case "smoke":
             cluster.smoke(arguments.bundle)
+        case "monitoring":
+            monitoring.install()
+            print(f"Grafana: {monitoring.GRAFANA}  Prometheus: {monitoring.PROMETHEUS}")
+            if arguments.check:
+                monitoring.check(arguments.check)
         case "rollback":
             before = cluster.image_in_use()
             cluster.rollback()

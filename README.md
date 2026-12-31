@@ -24,13 +24,15 @@ flowchart TB
     DATA --> WATCH
     WATCH --> ISSUES[GitHub issues]
     WATCH --> PAGE[Status page]
+    PAGE --> GRAFANA[Prometheus and Grafana]
+    API --> GRAFANA
     ROLL[Rollback, one command] --> CHAMP
 ```
 
 - **Track.** Each training records its data, its code and its result in MLflow. Any version can be trained again from this record, with identical forecasts.
 - **Compare.** Every Monday, a challenger must beat the champion by 3% over a year, without a serious loss on cold days or holidays. Every decision is logged, refusals included.
 - **Serve.** The champion is inside a Docker image. Two replicas answer in a local Kubernetes cluster.
-- **Watch.** Every day, three detectors separate wrong inputs, larger errors and corrected data. One problem opens one GitHub issue, which closes when the problem is over.
+- **Watch.** Prometheus and Grafana show the traffic of each replica and the live error. Every day, three detectors separate wrong inputs, larger errors and corrected data. One problem opens one GitHub issue, which closes when the problem is over.
 
 ## Results
 
@@ -51,7 +53,6 @@ Everything in this section is a **replay of past days or a test, not live result
 - **No live error is known.** The first live forecast is for 1 January 2027.
 - **No model was ever promoted**, because no challenger was better. The tests show that a better one would pass.
 - **A rollback of the real champion.** There is only one champion so far. The rollback is tested in CI, on the real data.
-- **Prometheus and Grafana are not built yet.** The API already publishes its metrics.
 
 ## Technology choices
 
@@ -62,6 +63,7 @@ Everything in this section is a **replay of past days or a test, not live result
 | Decisions | Rules in one small Python module | Easy to read and to test |
 | Serving | FastAPI, one Docker image per champion | A rollback is a normal Kubernetes rollback |
 | Cluster | kind, plain Kubernetes files | Free, and the same on Windows and in CI |
+| Monitoring | Prometheus and Grafana, dashboards as files | A new cluster shows them without a manual step |
 | Schedules, alerts and page | GitHub Actions, Issues and Pages | Free, without a server |
 | Drift | Own detectors | General tools tend to report seasons as drift |
 
@@ -88,12 +90,13 @@ Every pull request runs, on real public data:
 - two weeks of training, a refresh and a rollback, saved in a temporary repository;
 - a model trained on one system and trained again on the other;
 - the API against the backtest, for each day of two years;
-- a new Kubernetes cluster: update, rollback and broken image, while clients keep asking.
+- a new Kubernetes cluster: update, rollback and broken image, while clients keep asking;
+- every panel of the dashboards, asked through Grafana.
 
 ## Limits
 
 - **The model itself is not new.** Features and models come from elec-fr-platform. This project is about what happens around them.
-- **The cluster is a demonstration.** It runs on one computer or in CI. Only the status page is public.
+- **The cluster and Grafana are a demonstration.** They run on one computer or in CI. Only the status page is public.
 - **Nothing deploys a new champion to the cluster by itself.** It takes two commands.
 - **GitHub's scheduler gives no guarantee.** A missed live forecast stays missing.
 - **Little history.** The last year has 20 cold days and 11 holidays, and the drift reference rests on 2025 alone.
@@ -114,7 +117,7 @@ No paid service and no bank card. These are the free limits that shaped the proj
 - [Plan, status and design decisions](docs/plan.md)
 - [Where each number comes from](docs/numbers.md)
 - [Running the project](docs/running.md) · [Adding a model](docs/adding-a-recipe.md) · [Format of the drift report](docs/drift-report.md)
-- Phase reports: [0, foundations](docs/reports/phase-0-foundations.md) · [1, tracking](docs/reports/phase-1-tracking.md) · [2, champion](docs/reports/phase-2-champion.md) · [3, serving](docs/reports/phase-3-serving.md) · [4, Kubernetes](docs/reports/phase-4-kubernetes.md) · [6, drift](docs/reports/phase-6-drift.md) · [7, alerts](docs/reports/phase-7-alerts.md)
+- Phase reports: [0, foundations](docs/reports/phase-0-foundations.md) · [1, tracking](docs/reports/phase-1-tracking.md) · [2, champion](docs/reports/phase-2-champion.md) · [3, serving](docs/reports/phase-3-serving.md) · [4, Kubernetes](docs/reports/phase-4-kubernetes.md) · [5, monitoring](docs/reports/phase-5-monitoring.md) · [6, drift](docs/reports/phase-6-drift.md) · [7, alerts](docs/reports/phase-7-alerts.md)
 
 ## Data and licences
 

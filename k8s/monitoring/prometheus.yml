@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+scrape_configs:
+  # Each pod on its own: a request through the Service would reach only one of them.
+  - job_name: api
+    dns_sd_configs:
+      - names: [elec-fr-demand-api-pods]
+        type: A
+        port: 8000
+        refresh_interval: 5s
+  # The live error, published once a day beside the status page.
+  - job_name: live
+    scheme: https
+    metrics_path: /elec-fr-mlops/metrics.txt
+    scrape_interval: 1m
+    fallback_scrape_protocol: PrometheusText0.0.4
+    static_configs:
+      - targets: [ghaith-saidani.github.io]
