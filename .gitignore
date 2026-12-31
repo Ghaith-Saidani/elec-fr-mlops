@@ -12,3 +12,6 @@ __pycache__/
 .env
 *-key.json
 credentials*.json
+
+# Clone of the state branch
+/state/

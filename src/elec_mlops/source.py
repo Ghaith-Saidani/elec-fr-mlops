@@ -32,9 +32,16 @@ def upstream_commit() -> str:
     return origin["vcs_info"]["commit_id"]
 
 
+def repo_commit(root: Path = ROOT) -> str:
+    """Commit of this repository. Refuses changed files, because no commit would describe them."""
+    if git("-C", str(root), "status", "--porcelain"):
+        raise DataError(f"{root} has changes without a commit: commit them before training")
+    return git("-C", str(root), "rev-parse", "HEAD").strip()
+
+
 def latest_data_commit(url: str = REPOSITORY) -> str:
     """Commit at the end of the `data` branch right now."""
-    return _git("ls-remote", "--exit-code", url, "refs/heads/data").split()[0]
+    return git("ls-remote", "--exit-code", url, "refs/heads/data").split()[0]
 
 
 def fetch_data(commit: str, cache: Path = CACHE, url: str = REPOSITORY) -> Path:
@@ -47,9 +54,9 @@ def fetch_data(commit: str, cache: Path = CACHE, url: str = REPOSITORY) -> Path:
         # Renamed at the end only, so that a stopped download is never taken for a complete one.
         with tempfile.TemporaryDirectory(dir=cache) as temporary:
             clone = Path(temporary) / "clone"
-            _git("init", "-q", str(clone))
-            _git("-C", str(clone), "fetch", "-q", "--depth", "1", url, commit)
-            _git("-C", str(clone), "-c", "core.autocrlf=false", "checkout", "-q", "FETCH_HEAD")
+            git("init", "-q", str(clone))
+            git("-C", str(clone), "fetch", "-q", "--depth", "1", url, commit)
+            git("-C", str(clone), "-c", "core.autocrlf=false", "checkout", "-q", "FETCH_HEAD")
             clone.rename(folder)
     return folder
 
@@ -94,7 +101,7 @@ def add_calendar(hours: pd.DataFrame, holidays: pd.Series) -> pd.DataFrame:
     )
 
 
-def _git(*arguments: str) -> str:
+def git(*arguments: str) -> str:
     result = subprocess.run(["git", *arguments], capture_output=True, text=True, encoding="utf-8")
     if result.returncode:
         raise DataError(f"git {arguments[0]} failed: {result.stderr.strip()}")
