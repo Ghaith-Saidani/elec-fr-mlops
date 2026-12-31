@@ -15,3 +15,6 @@ credentials*.json
 
 # Clone of the state branch
 /state/
+
+# Exported champions
+/bundle*/
