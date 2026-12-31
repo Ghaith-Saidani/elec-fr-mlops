@@ -4,7 +4,7 @@
 
 The full life of a model, for 0 €: track, compare, promote, serve, monitor, alert and roll back. It adds an MLOps layer to [elec-fr-platform](https://github.com/Ghaith-Saidani/elec-fr-platform), which forecasts French electricity demand for the next day.
 
-> **Work in progress.** Phases 0 to 2 of 8 are built: the published scores are reproduced from public files, models are tracked and can be trained again, and written rules decide who is the champion. See the [plan and decisions](docs/plan.md), and the reports of [phase 0](docs/reports/phase-0-foundations.md), [phase 1](docs/reports/phase-1-tracking.md) and [phase 2](docs/reports/phase-2-champion.md).
+> **Work in progress.** Phases 0 to 3 of 8 are built: the published scores are reproduced from public files, models are tracked and can be trained again, written rules decide who is the champion, and an API serves it. See the [plan and decisions](docs/plan.md), and the reports of [phase 0](docs/reports/phase-0-foundations.md), [phase 1](docs/reports/phase-1-tracking.md), [phase 2](docs/reports/phase-2-champion.md) and [phase 3](docs/reports/phase-3-serving.md).
 
 ## Run it
 
@@ -69,6 +69,26 @@ gh workflow run rollback.yml -f action=rollback -f reason="forecasts too low"
 After a rollback, the weekly job changes nothing until `release` is used in the same way.
 
 To add a model, read [adding a recipe](docs/adding-a-recipe.md).
+
+## Serve the champion
+
+You also need Docker. `export` writes the champion to the folder `bundle`, which must not exist yet, and prints the name of the image:
+
+```powershell
+.venv\Scripts\python -m elec_mlops state-clone
+.venv\Scripts\python -m elec_mlops export
+docker build -t elec-fr-demand-api:v1 .
+docker run --rm --read-only -p 8000:8000 elec-fr-demand-api:v1
+```
+
+In another window, ask for the example of the bundle, then open <http://localhost:8000/docs>:
+
+```powershell
+$example = (Get-Content bundle\check.json -Raw | ConvertFrom-Json).request | ConvertTo-Json -Depth 4
+(Invoke-RestMethod http://localhost:8000/predict -Method Post -Body $example).forecast
+```
+
+The [phase 3 report](docs/reports/phase-3-serving.md) says what is refused and why.
 
 ## Data and licences
 
