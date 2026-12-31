@@ -4,7 +4,7 @@ name: Weekly training
 # It never promotes a model.
 on:
   schedule:
-    # Mondays, after the daily update of elec-fr-platform (09:17 UTC).
+    # Mondays, after the daily update of elec-fr-platform (09:17 in Paris).
     - cron: "43 11 * * 1"
   workflow_dispatch:
 
@@ -47,11 +47,12 @@ jobs:
         env:
           DATA_COMMIT: ${{ steps.latest.outputs.data_commit }}
           LAST_DAY: ${{ steps.latest.outputs.last_training_day }}
+        # The log stays out of the repository: `train` refuses a folder with uncommitted files.
         run: |
           python -m elec_mlops train --data-commit "$DATA_COMMIT" --last-training-day "$LAST_DAY" \
-            | tee train.log
-          cat train.log >> "$GITHUB_STEP_SUMMARY"
-          echo "version=$(sed -nE 's/^Version ([0-9]+),.*/\1/p' train.log)" >> "$GITHUB_OUTPUT"
+            | tee "$RUNNER_TEMP/train.log"
+          cat "$RUNNER_TEMP/train.log" >> "$GITHUB_STEP_SUMMARY"
+          echo "version=$(sed -nE 's/^Version ([0-9]+),.*/\1/p' "$RUNNER_TEMP/train.log")" >> "$GITHUB_OUTPUT"
       # A version that cannot be trained again is never saved.
       - env:
           VERSION: ${{ steps.train.outputs.version }}
