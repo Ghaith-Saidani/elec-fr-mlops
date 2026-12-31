@@ -102,6 +102,20 @@ On your own copy, without changing any issue:
 
 The token is the one GitHub gives to each job. There is no other secret.
 
+## First real runs
+
+31 December 2026, started by hand from `main`. The third run was started while the second was still running, and waited for it.
+
+| Run | Test problem | Effect, checked afterwards |
+|---|---|---|
+| [1](https://github.com/Ghaith-Saidani/elec-fr-mlops/actions/runs/52893279472) | Yes | Opened [issue 11](https://github.com/Ghaith-Saidani/elec-fr-mlops/issues/11). Published the page |
+| [2](https://github.com/Ghaith-Saidani/elec-fr-mlops/actions/runs/52893573898) | Yes | "Nothing to do": still one issue |
+| [3](https://github.com/Ghaith-Saidani/elec-fr-mlops/actions/runs/52893594191) | No | Closed issue 11, with a comment |
+
+No real problem was found. `performance-drift` was `unknown`, and rightly opened nothing.
+
+**Not proven on GitHub yet**, only by tests: a start by the schedule, an issue for a real problem, the wait of 20 hours, an issue opened again, the 7 quiet days, and a page with a live error.
+
 ## Known limits
 
 - **Nothing here reports that the alerts themselves stopped.** GitHub sends an email when a scheduled run fails, but not when it never starts. The page then becomes out of date, which a visitor sees.
