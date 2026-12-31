@@ -259,8 +259,10 @@ def difference(champion: bundle.Champion, answer: dict) -> str | None:
     expected = champion.check["forecast_mw"]
     if len(values) != len(expected):
         return f"{len(values)} hours instead of {len(expected)}"
-    largest = max(abs(a - b) for a, b in zip(values, expected, strict=True))
-    return None if largest < bundle.SAME_MW else f"{largest} MW from the export"
+    gaps = [abs(a - b) for a, b in zip(values, expected, strict=True)]
+    # Each one, because max() can miss a NaN.
+    wrong = [gap for gap in gaps if not gap < bundle.SAME_MW]
+    return f"{wrong[0]} MW from the export" if wrong else None
 
 
 def during(what: str, champions: list[bundle.Champion], change: Callable[[], None]) -> Traffic:
