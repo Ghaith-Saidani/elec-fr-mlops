@@ -1,20 +1,21 @@
 name: Weekly training
 
-# Trains a challenger on the newest data and saves it on the `state` branch.
-# It never promotes a model.
+# Trains a version of every recipe on the newest data, checks that each can be trained again,
+# then applies the rules: refresh or replace the champion, or refuse. Saved on the `state` branch.
 on:
   schedule:
-    # Mondays, after the daily update of elec-fr-platform (09:17 in Paris).
-    - cron: "43 11 * * 1"
+    # After the daily update of elec-fr-platform (09:17), before our daily forecast (12:37).
+    - cron: "43 10 * * 1"
+      timezone: Europe/Paris
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# One writer at a time. A second run waits, because a stopped one could lose its version.
+# One writer of the `state` branch at a time. The others wait, and none is dropped.
 concurrency:
   group: state
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   train:
@@ -43,23 +44,17 @@ jobs:
       - run: python -m elec_mlops state-clone
       - id: latest
         run: python -m elec_mlops latest | tee -a "$GITHUB_OUTPUT"
-      - id: train
-        env:
+      # The log stays out of the repository: `weekly` refuses a folder with uncommitted files.
+      - env:
           DATA_COMMIT: ${{ steps.latest.outputs.data_commit }}
           LAST_DAY: ${{ steps.latest.outputs.last_training_day }}
-        # The log stays out of the repository: `train` refuses a folder with uncommitted files.
         run: |
-          python -m elec_mlops train --data-commit "$DATA_COMMIT" --last-training-day "$LAST_DAY" \
-            | tee "$RUNNER_TEMP/train.log"
-          cat "$RUNNER_TEMP/train.log" >> "$GITHUB_STEP_SUMMARY"
-          echo "version=$(sed -nE 's/^Version ([0-9]+),.*/\1/p' "$RUNNER_TEMP/train.log")" >> "$GITHUB_OUTPUT"
-      # A version that cannot be trained again is never saved.
-      - env:
-          VERSION: ${{ steps.train.outputs.version }}
-        run: python -m elec_mlops retrain --version "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m elec_mlops weekly --data-commit "$DATA_COMMIT" --last-training-day "$LAST_DAY" \
+            | tee "$RUNNER_TEMP/weekly.log"
+          { echo '```'; cat "$RUNNER_TEMP/weekly.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - env:
           GH_TOKEN: ${{ github.token }}
-          MESSAGE: Train version ${{ steps.train.outputs.version }} up to ${{ steps.latest.outputs.last_training_day }}
+          MESSAGE: Train and decide, data up to ${{ steps.latest.outputs.last_training_day }}
         run: |
           gh auth setup-git
           python -m elec_mlops state-push --message "$MESSAGE"
