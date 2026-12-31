@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 from elec_fr.api import DataError
 
-from elec_mlops import drift, live
+from elec_mlops import drift, live, live_score
 from elec_mlops.faults import Raw, read_raw
 from elec_mlops.recipes import DAY, PARIS
 from elec_mlops.source import ROOT, fetch_data, fetch_holidays, latest_data_commit
@@ -43,18 +43,9 @@ def run(folder: Path, output: Path, now: datetime) -> dict:
 
 
 def live_errors(folder: Path, hours: pd.DataFrame) -> pd.DataFrame:
-    """MAE and bias of the live forecasts, one row per day that is over.
-
-    `build` takes any table of this shape, so another source of live errors can replace it.
-    """
-    files = sorted((folder / live.FOLDER).glob("*.csv"))
-    if not files:
-        return pd.DataFrame(columns=["mae", "bias"], index=pd.DatetimeIndex([]), dtype=float)
-    stored = pd.concat([pd.read_csv(file) for file in files])
-    forecast = pd.Series(
-        stored["forecast_mw"].to_numpy(), index=pd.to_datetime(stored["hour_utc"], utc=True)
-    )
-    return drift.daily_errors(hours.assign(forecast_mw=hours["hour_utc"].map(forecast)))
+    """MAE and bias of the live forecasts, one row per day with enough scored hours."""
+    days = live_score.by_day(live_score.scored_hours(live.read(folder), hours))
+    return days.loc[days["hours"] >= drift.MIN_HOURS, ["mae", "bias"]]
 
 
 def build(raw: Raw, errors: pd.DataFrame, holidays: pd.Series, now: datetime) -> dict:

@@ -27,7 +27,8 @@ The noon-cutoff model is written by Ghaith, any time after phase 2. Its interfac
 | [4. Kubernetes](reports/phase-4-kubernetes.md) | Built. The second version of the test was never champion |
 | 5 | Not started |
 | [6. Drift](reports/phase-6-drift.md) | Built. Live performance is `unknown` until 14 live days are scored |
-| 7 and 8 | Not started |
+| [7. Alerts and status page](reports/phase-7-alerts.md) | Built. No live error to show before the demand of 1 January 2027 is known |
+| 8. README | Not started |
 
 ## Decisions
 

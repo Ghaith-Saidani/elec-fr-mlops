@@ -85,6 +85,20 @@ def run(folder: Path, now: datetime) -> bool:
     return True
 
 
+def read(folder: Path) -> pd.DataFrame:
+    """Every stored forecast, one row per hour. Empty before the first live day."""
+    files = sorted((folder / FOLDER).glob("*.csv"))
+    if not files:
+        columns = ["hour_utc", "local_time", "forecast_mw", "model_version", "made_at_utc"]
+        table = pd.DataFrame(columns=columns)
+    else:
+        table = pd.concat([pd.read_csv(file) for file in files], ignore_index=True)
+    return table.assign(
+        hour_utc=pd.to_datetime(table["hour_utc"], utc=True),
+        local_time=pd.to_datetime(table["local_time"]),
+    )
+
+
 def gather(
     published: pd.DataFrame, api: pd.DataFrame | None, day: pd.Timestamp, cutoff_hour: int
 ) -> tuple[pd.DataFrame, dict[str, int]]:
