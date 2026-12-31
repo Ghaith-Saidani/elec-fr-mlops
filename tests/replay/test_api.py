@@ -2,7 +2,7 @@
 
 import pandas as pd
 import pytest
-from serving import client_of, make_bundle
+from bundles import client_of, make_bundle
 
 from elec_mlops import bundle, train
 from elec_mlops.backtest import backtest

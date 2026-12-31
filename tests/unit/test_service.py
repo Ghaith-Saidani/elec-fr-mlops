@@ -5,12 +5,12 @@ import sys
 
 import pandas as pd
 import pytest
+from bundles import client_of, make_bundle
 from conftest import small_history
 from toys import RIDGE, TOY_NOON
 
 from elec_mlops import bundle, service
 from elec_mlops.recipes import RECIPES
-from serving import client_of, make_bundle
 
 SAME_MW = 1e-6
 # An ordinary day, and those around the clock changes: 23 hours in March, 25 in October.
@@ -20,18 +20,27 @@ SEASONS = {"spring": ("2025-01-01", "2025-03-15"), "autumn": ("2025-08-01", "202
 EVERY = [*RECIPES.values(), TOY_NOON]
 
 
+class Seasons(dict):
+    """For a recipe and a season: the hours, the model and its bundle. Made when first needed."""
+
+    def __init__(self, folders) -> None:
+        self.folders = folders
+
+    def __missing__(self, key):
+        name, season = key
+        recipe = next(recipe for recipe in EVERY if recipe.name == name)
+        first, last = SEASONS[season]
+        hours = small_history(first, days=95, not_measured_from="2026-01-01")
+        model = recipe.train(hours, pd.Timestamp(last))
+        folder = self.folders.mktemp("bundles") / "bundle"
+        make_bundle(folder, recipe, model, hours, pd.Timestamp(last) + pd.Timedelta(days=2))
+        self[key] = hours, model, folder
+        return self[key]
+
+
 @pytest.fixture(scope="module")
 def seasons(tmp_path_factory):
-    """For each recipe and season: the hours, the model and its bundle."""
-    result = {}
-    for season, (first, last) in SEASONS.items():
-        hours = small_history(first, days=95, not_measured_from="2026-01-01")
-        for recipe in EVERY:
-            model = recipe.train(hours, pd.Timestamp(last))
-            folder = tmp_path_factory.mktemp("bundles") / "bundle"
-            make_bundle(folder, recipe, model, hours, pd.Timestamp(last) + pd.Timedelta(days=2))
-            result[recipe.name, season] = hours, model, folder
-    return result
+    return Seasons(tmp_path_factory)
 
 
 @pytest.fixture(autouse=True)

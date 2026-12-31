@@ -5,6 +5,7 @@ import tomllib
 import pandas as pd
 import pytest
 import skops.io
+from bundles import make_bundle
 from conftest import DATA_COMMIT, REPO_COMMIT, small_history
 from elec_fr.api import DataError
 from packaging.requirements import Requirement
@@ -15,7 +16,6 @@ from toys import RIDGE
 from elec_mlops import bundle, export, state, train
 from elec_mlops.recipes import RECIPES
 from elec_mlops.source import ROOT
-from serving import make_bundle
 
 
 @pytest.fixture(scope="module")
