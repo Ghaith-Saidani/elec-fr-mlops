@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Downloaded data
+.cache/
+
+# Secrets: never commit credentials
+.env
+*-key.json
+credentials*.json
