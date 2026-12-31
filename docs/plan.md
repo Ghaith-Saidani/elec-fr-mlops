@@ -25,10 +25,10 @@ The noon-cutoff model is written by Ghaith, any time after phase 2. Its interfac
 | [2. Champion / challenger](reports/phase-2-champion.md) | Built. A rollback on the real state needs a second champion, so it waits for the first refresh |
 | [3. Serving](reports/phase-3-serving.md) | Built. The image is not published |
 | [4. Kubernetes](reports/phase-4-kubernetes.md) | Built. The second version of the test was never champion |
-| 5 | Not started |
+| [5. Monitoring](reports/phase-5-monitoring.md) | Built. The error panels wait for the first scored live day |
 | [6. Drift](reports/phase-6-drift.md) | Built. Live performance is `unknown` until 14 live days are scored |
 | [7. Alerts and status page](reports/phase-7-alerts.md) | Built. No live error to show before the demand of 1 January 2027 is known |
-| 8. README | Built, in [English](../README.md) and [French](../README.fr.md). [Where each number comes from](numbers.md). Monitoring must be added once phase 5 is built |
+| 8. README | Built, in [English](../README.md) and [French](../README.fr.md). [Where each number comes from](numbers.md) |
 
 ## Decisions
 
@@ -48,7 +48,7 @@ The noon-cutoff model is written by Ghaith, any time after phase 2. Its interfac
 ## Not built, on purpose
 
 - **Evidently:** its general tests would tend to report seasons as drift.
-- **Alertmanager and Pushgateway:** GitHub issues and one small exporter are enough.
+- **Alertmanager and Pushgateway:** GitHub issues are enough, and the live error is a public file that Prometheus reads.
 - **Helm and autoscaling:** plain Kubernetes files are easier to read at this size.
 
 ## Limits checked on 31 December 2026
