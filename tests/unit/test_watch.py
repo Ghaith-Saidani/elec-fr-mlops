@@ -76,6 +76,8 @@ def test_check_writes_the_problems_and_both_pages(state, tmp_path, github):
     french = (tmp_path / "site" / "fr" / "index.html").read_text(encoding="utf-8")
     assert "1,234" in english and "ridge-v1" in english
     assert "1\u202f234" in french
+    metrics = (tmp_path / "site" / "metrics.txt").read_text(encoding="utf-8")
+    assert 'forecast="ours",window="7d"' in metrics
 
 
 def test_a_page_is_still_made_when_the_drift_command_failed(state, tmp_path, github):

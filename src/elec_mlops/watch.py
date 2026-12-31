@@ -8,7 +8,7 @@ from pathlib import Path
 
 from elec_fr.api import DataError
 
-from elec_mlops import alerts, checks, live, status_page, train
+from elec_mlops import alerts, checks, live, live_metrics, status_page, train
 from elec_mlops.github import GitHub
 
 MAX_AGE = timedelta(hours=6)
@@ -31,7 +31,10 @@ def check(folder: Path, drift_file: Path, output: Path, site: Path, now: datetim
         print(f"{item.state:<8} {item.key:<18} {item.reason}")
 
     measured = train.load(report["data_commit"]) if report else None
-    status_page.write(status_page.collect(folder, report, measured, found, now), site)
+    view = status_page.collect(folder, report, measured, found, now)
+    status_page.write(view, site)
+    text = live_metrics.render(view)
+    (site / live_metrics.FILE).write_text(text, encoding="utf-8", newline="\n")
 
 
 def alert(file: Path, test_problem: bool, dry_run: bool, now: datetime) -> None:
