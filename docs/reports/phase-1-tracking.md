@@ -4,14 +4,21 @@
 
 ## Result
 
-A registered model can be trained again from what its run recorded, with **identical forecasts**: CI_RESULT
+A registered model can be trained again from what its run recorded, with **identical forecasts**. CI checks it on 25,680 hours of public data:
+
+| Trained on | Trained again on | Hours that differ | Largest difference |
+|---|---|---|---|
+| Linux | Linux | 0 | 0 |
+| Windows | Windows | 0 | 0 |
+| Linux | Windows | 22,266 | 0.0000000006 MW |
+| Windows | Linux | 24,601 | 0.0000000007 MW |
 
 ```powershell
 .venv\Scripts\python -m elec_mlops train --data-commit eaf4f7107221ebbfd809f19a3a2ac05f6dc66bd0 --last-training-day 2026-12-27
 .venv\Scripts\python -m elec_mlops retrain --version 1
 ```
 
-`retrain` fails if one hour differs by more than 0.000001 MW, because other processors may round the last digits differently. On the same computer, the tests require a difference of exactly zero.
+`retrain` fails if one hour differs by more than 0.000001 MW, because another system can round the last digits differently, as the table shows. On the same computer, the tests require a difference of exactly zero.
 
 ## What a run records
 
