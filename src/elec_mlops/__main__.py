@@ -14,8 +14,10 @@ from elec_mlops import (
     drift_report,
     live,
     replay,
+    source,
     state,
     train,
+    watch,
 )
 from elec_mlops.promotion import Reason
 from elec_mlops.recipes import RECIPES, get_recipe
@@ -87,6 +89,17 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     command.add_argument("--year", type=int, choices=(2025, 2026), required=True)
     command.add_argument("--quick", action="store_true", help="fewer dates, for a first check")
     command.add_argument("--data-commit", default=REFERENCE_DATA_COMMIT)
+
+    command = commands.add_parser(
+        "check", parents=[in_state], help="look for problems, and make the status page"
+    )
+    command.add_argument("--drift", type=Path, default=drift_report.FILE)
+    command.add_argument("--output", type=Path, default=source.ROOT / "checks.json")
+    command.add_argument("--site", type=Path, default=source.ROOT / "site")
+    command = commands.add_parser("alert", help="open and close GitHub issues from the checks")
+    command.add_argument("--checks", type=Path, default=source.ROOT / "checks.json")
+    command.add_argument("--test-problem", action="store_true", help="add one that means nothing")
+    command.add_argument("--dry-run", action="store_true", help="only print what would change")
 
     command = commands.add_parser(
         "retrain", parents=[in_state], help="train a version again and compare the forecasts"
@@ -168,6 +181,12 @@ def run(arguments: argparse.Namespace) -> None:
             replay.refreshes(get_recipe(arguments.recipe), arguments.data_commit, arguments.year)
         case "drift":
             drift_report.run(arguments.state, arguments.output, datetime.now(UTC))
+        case "check":
+            check = (arguments.state, arguments.drift, arguments.output, arguments.site)
+            watch.check(*check, datetime.now(UTC))
+        case "alert":
+            now = datetime.now(UTC)
+            watch.alert(arguments.checks, arguments.test_problem, arguments.dry_run, now)
         case "drift-tune":
             drift_replay.write_limits(drift_replay.tune(arguments.data_commit))
             print("Limits written. Commit them before any replay of 2026")
