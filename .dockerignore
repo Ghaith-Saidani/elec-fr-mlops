@@ -1,0 +1,6 @@
+# Only what the image needs. The state, the cache and the tests stay out.
+*
+!pyproject.toml
+!serving/requirements.txt
+!src/elec_mlops/*.py
+!bundle*/

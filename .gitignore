@@ -16,6 +16,9 @@ credentials*.json
 # Clone of the state branch
 /state/
 
+# Exported champions
+/bundle*/
+
 # Report of the drift command
 /drift.json
 

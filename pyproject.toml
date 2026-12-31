@@ -19,7 +19,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9.2,<10", "pytest-xdist>=3.6,<4", "ruff==0.17.8"]
+# Only for the API. Dockerfile installs the exact versions of serving/requirements.txt.
+serving = ["fastapi>=0.170,<1", "prometheus-client>=0.27,<1", "uvicorn>=0.58,<1"]
+dev = ["elec-fr-mlops[serving]", "httpx>=0.29,<1", "pytest>=9.2,<10", "pytest-xdist>=3.6,<4", "ruff==0.17.8"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
