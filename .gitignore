@@ -21,3 +21,6 @@ credentials*.json
 
 # Programs that are not installed, such as kind
 /.tools/
+
+# Report of the drift command
+/drift.json

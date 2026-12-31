@@ -4,7 +4,7 @@
 
 ## Result
 
-@@RESULT@@
+The API runs in a small Kubernetes cluster, with two replicas. **It goes from one model version to another and back without a failed request.** A broken image never gets a request. The same test runs in CI at each change and was run on a Windows PC.
 
 ```powershell
 .venv\Scripts\python -m elec_mlops cluster create
@@ -20,9 +20,27 @@
 
 `cluster drill` does the whole test, the same on Windows and in CI. Two clients send requests without a pause. Each request opens its own connection through the Service and asks for a real forecast. When the version that answers is the one of the example, the forecast is compared with the export.
 
-@@NUMBERS@@
+Measured on the Windows PC (i7-10750H, Docker Desktop with 12 GB, kind v0.33.0, Kubernetes 1.37.0):
 
-The slowest request includes the time when two requests wait for the same pod.
+| Step | Requests | Failed | Answered by | Slowest |
+|---|---|---|---|---|
+| Update from version 1 to 4 | 528 | **0** | 227 by 1, 301 by 4 | 0.3 s |
+| Rollback from 4 to 1 | 436 | **0** | 197 by 4, 239 by 1 | 0.3 s |
+| Broken image, until Kubernetes gives up | 2,802 | **0** | version 1 only | 0.2 s |
+| Rollback of the broken image | 386 | **0** | version 1 only | 0.2 s |
+
+In CI, one failed request fails the job. The numbers of each run are in the summary of the job `kubernetes`, which takes about 5 minutes.
+
+**The test can fail.** The same updates without the `preStop` wait of 5 seconds:
+
+| Step, without the wait | Requests | Failed | Slowest |
+|---|---|---|---|
+| Update from version 1 to 4 | 190 | **10** | 21.1 s |
+| Rollback from 4 to 1 | 194 | **4** | 21.0 s |
+
+So `maxUnavailable: 0` is not enough. The Service still sends requests to a pod that has just stopped. This comparison was made once, by hand.
+
+The clients keep asking for 12 seconds after the end of each update, because the last old pod is still stopping then. A first version of the test stopped after 3 seconds, too early to see a failure of that pod.
 
 **The two versions.** The first is the real champion, version 1. No second champion exists yet, so the second is a ridge of the same recipe, trained up to 20 December 2026 and registered in a local copy of the state. It is a real trained model, but was never chosen by the rules. Every image of the drill has a name that ends with `-drill`, so it cannot be taken for a real one.
 
@@ -83,4 +101,21 @@ Do not run `cluster rollback` twice: the second one returns to the version you l
 
 If only the image is broken and the model is right, use step 2 alone.
 
-@@END@@
+## Size
+
+One node with the two replicas uses 1.2 GB of memory. Each replica uses 139 MB. The cluster was ready 16 seconds after its start, once the node image was there. That image was downloaded in 11 minutes on this connection.
+
+## Not proven
+
+- **A rollback of both sides on the real state.** It needs a second real champion, after the first accepted refresh. Each side was tested alone: the state in phase 2, the cluster here. `cluster status` was seen to fail with version 4 and to pass with version 1.
+- **Clients that keep one connection open.** Each request of the test opens a new one. A kept connection can be closed by a pod that stops, and its client must then try again.
+- **The loss of a node.** There is only one.
+- **Heavy load.** Two clients at a time, for less than two minutes.
+- **The liveness probe on a process that hangs.**
+
+## Known limits
+
+- Nothing deploys a new champion by itself. After an accepted refresh, someone runs `export` and `cluster deploy`. `cluster status` shows the difference.
+- The cluster exists only on one computer, or for a few minutes in CI. It is a demonstration, not a public service.
+- During an update both versions answer for some seconds. Each answer gives its `model_version`.
+- The drill changes the version that answers. Use it in a cluster made for it.

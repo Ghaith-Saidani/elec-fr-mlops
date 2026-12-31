@@ -1,0 +1,130 @@
+{
+  "tuned_on": "2025",
+  "data_commit": "eaf4f7107221ebbfd809f19a3a2ac05f6dc66bd0",
+  "rule": "on clean 2025, each part gives at most 3 alerts and 12 warnings",
+  "temperature": {
+    "spread": {
+      "Paris": {
+        "1": 0.788,
+        "7": 0.42
+      },
+      "Strasbourg": {
+        "1": 0.811,
+        "7": 0.437
+      },
+      "Lyon": {
+        "1": 0.781,
+        "7": 0.379
+      },
+      "Nantes": {
+        "1": 0.88,
+        "7": 0.569
+      },
+      "Bordeaux": {
+        "1": 0.668,
+        "7": 0.338
+      },
+      "Toulouse": {
+        "1": 0.758,
+        "7": 0.384
+      },
+      "Lille": {
+        "1": 0.96,
+        "7": 0.59
+      },
+      "Marseille": {
+        "1": 0.845,
+        "7": 0.593
+      },
+      "France": {
+        "1": 0.396,
+        "7": 0.236
+      }
+    },
+    "repeated_hours_warning": 11,
+    "repeated_hours_alert": 13,
+    "alert": 3.8,
+    "warning": 3.4
+  },
+  "demand": {
+    "spread": {
+      "demand": {
+        "1": 1.79,
+        "7": 1.066
+      }
+    },
+    "alert": 2.9,
+    "warning": 2.4
+  },
+  "performance": {
+    "spread": {
+      "mae": {
+        "3": 1.355,
+        "14": 1.6
+      },
+      "bias": {
+        "3": 1.554,
+        "14": 2.259
+      }
+    },
+    "reference": {
+      "cold": {
+        "days": 41,
+        "mae": {
+          "mean": 1286.2,
+          "deviation": 625.7
+        },
+        "bias": {
+          "mean": -526.0,
+          "deviation": 1145.0
+        }
+      },
+      "cool": {
+        "days": 56,
+        "mae": {
+          "mean": 1122.1,
+          "deviation": 468.4
+        },
+        "bias": {
+          "mean": 146.6,
+          "deviation": 1036.2
+        }
+      },
+      "holiday": {
+        "days": 39,
+        "mae": {
+          "mean": 1436.0,
+          "deviation": 1011.7
+        },
+        "bias": {
+          "mean": -84.8,
+          "deviation": 1662.1
+        }
+      },
+      "mild": {
+        "days": 163,
+        "mae": {
+          "mean": 758.7,
+          "deviation": 430.6
+        },
+        "bias": {
+          "mean": -25.6,
+          "deviation": 783.8
+        }
+      },
+      "warm": {
+        "days": 66,
+        "mae": {
+          "mean": 988.4,
+          "deviation": 672.3
+        },
+        "bias": {
+          "mean": -211.5,
+          "deviation": 1154.8
+        }
+      }
+    },
+    "alert": 3.4,
+    "warning": 1.8
+  }
+}

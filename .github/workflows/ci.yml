@@ -130,6 +130,7 @@ jobs:
           - published
           - again
           - rules
+          - drift
           - api and 2025
           - api and 2026
           - equals and 2025-D
