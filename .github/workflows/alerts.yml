@@ -1,0 +1,105 @@
+name: Alerts and status page
+
+# Looks for problems, opens and closes GitHub issues, and publishes the status page.
+# It judges from the data and from past runs, so it may start late.
+on:
+  schedule:
+    # After the daily forecast (12:37), with room for a late start.
+    - cron: "17 15 * * *"
+      timezone: Europe/Paris
+  workflow_dispatch:
+    inputs:
+      test_problem:
+        description: Add a test problem that means nothing. The next normal run ends it
+        type: boolean
+        default: false
+
+permissions: {}
+
+# Two runs at once could open the same issue twice.
+concurrency:
+  group: alerts
+  queue: max
+
+jobs:
+  check:
+    # Only reviewed code may write issues and the page.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # the past runs of the daily and weekly jobs
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+      - run: python -m elec_mlops state-clone
+      # If it fails twice, the missing file is itself one of the problems to report.
+      - continue-on-error: true
+        run: python -m elec_mlops drift || { sleep 60; python -m elec_mlops drift; }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m elec_mlops check | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checks
+          path: checks.json
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  issues:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+      - uses: actions/download-artifact@v8
+        with:
+          name: checks
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_PROBLEM: ${{ inputs.test_problem }}
+        run: |
+          options=()
+          if [ "$TEST_PROBLEM" = "true" ]; then options+=(--test-problem); fi
+          python -m elec_mlops alert "${options[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  page:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write # proves to GitHub Pages which workflow made the files
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

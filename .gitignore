@@ -21,3 +21,7 @@ credentials*.json
 
 # Report of the drift command
 /drift.json
+
+# Results of the check command
+/checks.json
+/site/
