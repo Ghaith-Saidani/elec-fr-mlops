@@ -31,6 +31,9 @@ PODS = f"app.kubernetes.io/name={IMAGE}"
 URL = "http://127.0.0.1:30080"
 # Longer than progressDeadlineSeconds for each of the two replicas.
 ROLLOUT_SECONDS = 240
+# An update is reported as finished while the last old pod still stops: 5 s of preStop, then its
+# end. The clients must keep asking until after it, or they would miss its failures.
+STOP_SECONDS = 12
 # The image in deployment.yaml that `deploy` replaces.
 PLACEHOLDER = f"{IMAGE}:chosen-by-cluster-deploy"
 
@@ -271,7 +274,7 @@ def during(what: str, champions: list[bundle.Champion], change: Callable[[], Non
     with Traffic(champions) as traffic:
         time.sleep(3)
         change()
-        time.sleep(3)
+        time.sleep(STOP_SECONDS)
     seconds = time.perf_counter() - start
     seen = ", ".join(f"{n} by version {v}" for v, n in sorted(traffic.versions.items(), key=str))
     print(
