@@ -15,3 +15,6 @@ credentials*.json
 
 # Clone of the state branch
 /state/
+
+# Report of the drift command
+/drift.json

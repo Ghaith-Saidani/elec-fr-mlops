@@ -7,12 +7,21 @@ from pathlib import Path
 
 from elec_fr.api import DataError
 
-from elec_mlops import champion, decisions, live, replay, state, train
+from elec_mlops import (
+    champion,
+    decisions,
+    drift_replay,
+    drift_report,
+    live,
+    replay,
+    state,
+    train,
+)
 from elec_mlops.promotion import Reason
 from elec_mlops.recipes import RECIPES, get_recipe
 from elec_mlops.replay import show_reasons
 from elec_mlops.reproduce import REFERENCE_DATA_COMMIT, reproduce
-from elec_mlops.source import latest_data_commit, upstream_commit
+from elec_mlops.source import latest_data_commit, repo_commit, upstream_commit
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -66,6 +75,17 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     )
     command.add_argument("--year", type=int, choices=(2025, 2026), required=True)
     command.add_argument("--recipe", choices=RECIPES, default="ridge-v1")
+    command.add_argument("--data-commit", default=REFERENCE_DATA_COMMIT)
+
+    command = commands.add_parser(
+        "drift", parents=[in_state], help="check the newest data and the live forecasts for drift"
+    )
+    command.add_argument("--output", type=Path, default=drift_report.FILE)
+    command = commands.add_parser("drift-tune", help="choose the drift limits on 2025")
+    command.add_argument("--data-commit", default=REFERENCE_DATA_COMMIT)
+    command = commands.add_parser("drift-evaluate", help="measure the drift detectors on a year")
+    command.add_argument("--year", type=int, choices=(2025, 2026), required=True)
+    command.add_argument("--quick", action="store_true", help="fewer dates, for a first check")
     command.add_argument("--data-commit", default=REFERENCE_DATA_COMMIT)
 
     command = commands.add_parser(
@@ -146,6 +166,17 @@ def run(arguments: argparse.Namespace) -> None:
         case "refreshes":
             print(f"REPLAY of {arguments.year}, not live results")
             replay.refreshes(get_recipe(arguments.recipe), arguments.data_commit, arguments.year)
+        case "drift":
+            drift_report.run(arguments.state, arguments.output, datetime.now(UTC))
+        case "drift-tune":
+            drift_replay.write_limits(drift_replay.tune(arguments.data_commit))
+            print("Limits written. Commit them before any replay of 2026")
+        case "drift-evaluate":
+            if arguments.year != drift_replay.TUNING_YEAR:
+                # Refuses changes without a commit: the limits must be older than the result.
+                print(f"Code and limits: commit {repo_commit()}")
+            result = drift_replay.evaluate(arguments.data_commit, arguments.year, arguments.quick)
+            print(drift_replay.summary(result))
 
 
 def show_decision(decision: dict) -> None:

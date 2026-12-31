@@ -24,6 +24,9 @@ dev = ["pytest>=9.2,<10", "pytest-xdist>=3.6,<4", "ruff==0.17.8"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+elec_mlops = ["drift_limits.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
