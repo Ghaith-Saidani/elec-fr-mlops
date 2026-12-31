@@ -28,7 +28,7 @@ The noon-cutoff model is written by Ghaith, any time after phase 2. Its interfac
 | 5 | Not started |
 | [6. Drift](reports/phase-6-drift.md) | Built. Live performance is `unknown` until 14 live days are scored |
 | [7. Alerts and status page](reports/phase-7-alerts.md) | Built. No live error to show before the demand of 1 January 2027 is known |
-| 8. README | Not started |
+| 8. README | Built, in [English](../README.md) and [French](../README.fr.md). [Where each number comes from](numbers.md). Monitoring must be added once phase 5 is built |
 
 ## Decisions
 
@@ -41,7 +41,7 @@ The noon-cutoff model is written by Ghaith, any time after phase 2. Its interfac
 - **After a rollback, nothing changes until a person releases it.** Otherwise the next weekly run would refresh the same recipe and undo the rollback. The price is an older champion: about 25 MW after four weeks.
 - **The live job uses the published files, and the API to check and complete them.** So a forecast can be made again from a data commit when no hour came from the API.
 - **A noon model needs its own data call.** elec-fr-platform publishes in the morning, so its files cannot hold the demand up to noon. A job after noon will read éco2mix with the code of `elec_fr`.
-- **Drift is measured without a seasonal reference where possible.** The raw files hold two temperature forecasts for each hour, and their gap does not depend on the season. Errors are compared with the backtest in similar weather.
+- **Drift is measured without a seasonal reference where possible.** The raw files hold two temperature forecasts for each hour. For France as a whole, their gap changes little with the season, but in Marseille and Nantes it does. So each city is compared with its own last 28 days. Errors are compared with the backtest in similar weather.
 - **Status changes must be simulated.** All of 2025 is `final`, and 2026 changes only once, on 1 November.
 - **One image per champion**, so a rollback is a normal Kubernetes rollback.
 
