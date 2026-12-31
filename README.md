@@ -4,7 +4,7 @@
 
 The full life of a model, for 0 €: track, compare, promote, serve, monitor, alert and roll back. It adds an MLOps layer to [elec-fr-platform](https://github.com/Ghaith-Saidani/elec-fr-platform), which forecasts French electricity demand for the next day.
 
-> **Work in progress.** Phases 0 and 1 of 8 are built: the published scores are reproduced from public files, and models are tracked, registered and can be trained again. See the [plan and decisions](docs/plan.md), and the reports of [phase 0](docs/reports/phase-0-foundations.md) and [phase 1](docs/reports/phase-1-tracking.md).
+> **Work in progress.** Phases 0 to 2 of 8 are built: the published scores are reproduced from public files, models are tracked and can be trained again, and written rules decide who is the champion. See the [plan and decisions](docs/plan.md), and the reports of [phase 0](docs/reports/phase-0-foundations.md), [phase 1](docs/reports/phase-1-tracking.md) and [phase 2](docs/reports/phase-2-champion.md).
 
 ## Run it
 
@@ -37,6 +37,38 @@ Open the MLflow interface, then go to <http://localhost:5000>:
 ```powershell
 .venv\Scripts\python -m mlflow server --backend-store-uri sqlite:///state/mlflow.db --artifacts-destination state/artifacts
 ```
+
+## Champion and challengers
+
+Every Monday, a version of each recipe is trained and [the rules](src/elec_mlops/promotion.py) decide. Every day, the champion forecasts tomorrow. The results are on the [`state` branch](https://github.com/Ghaith-Saidani/elec-fr-mlops/tree/state): `decisions.jsonl` and `live/`.
+
+Apply the rules to past years. These are replays, not live results:
+
+```powershell
+.venv\Scripts\python -m elec_mlops compare --last-day 2026-12-28
+.venv\Scripts\python -m elec_mlops refreshes --year 2026
+```
+
+Try the weekly and daily jobs on your own copy of the state. Nothing is pushed:
+
+```powershell
+.venv\Scripts\python -m elec_mlops state-clone
+.venv\Scripts\python -m elec_mlops latest
+.venv\Scripts\python -m elec_mlops weekly --data-commit <data_commit> --last-training-day <last_training_day>
+.venv\Scripts\python -m elec_mlops live
+.venv\Scripts\python -m elec_mlops status
+```
+
+Return to the previous champion with one command. The first line works on your copy, the second on the real state:
+
+```powershell
+.venv\Scripts\python -m elec_mlops rollback --reason "forecasts too low"
+gh workflow run rollback.yml -f action=rollback -f reason="forecasts too low"
+```
+
+After a rollback, the weekly job changes nothing until `release` is used in the same way.
+
+To add a model, read [adding a recipe](docs/adding-a-recipe.md).
 
 ## Data and licences
 
