@@ -1,12 +1,69 @@
 # elec-fr-mlops
 
+**English** · [Français](README.fr.md)
+
+The full life of a machine learning model, for 0 €: track, compare, promote, serve, watch, alert and roll back. The model forecasts French electricity demand for the next day. It comes from [elec-fr-platform](https://github.com/Ghaith-Saidani/elec-fr-platform), and this project adds the MLOps layer.
+
 [![CI](https://github.com/Ghaith-Saidani/elec-fr-mlops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ghaith-Saidani/elec-fr-mlops/actions/workflows/ci.yml)
 
-The full life of a model, for 0 €: track, compare, promote, serve, monitor, alert and roll back. It adds an MLOps layer to [elec-fr-platform](https://github.com/Ghaith-Saidani/elec-fr-platform), which forecasts French electricity demand for the next day.
+> **Live status page:** [ghaith-saidani.github.io/elec-fr-mlops](https://ghaith-saidani.github.io/elec-fr-mlops/). Current model, live error, drift, and the last decisions with their reasons. Made again every day.
 
-> **Work in progress.** Phases 0 to 4 of 8 are built: the published scores are reproduced from public files, models are tracked and can be trained again, written rules decide who is the champion, and an API serves it in a Kubernetes cluster. See the [plan and decisions](docs/plan.md), and the reports of [phase 0](docs/reports/phase-0-foundations.md), [phase 1](docs/reports/phase-1-tracking.md), [phase 2](docs/reports/phase-2-champion.md), [phase 3](docs/reports/phase-3-serving.md) and [phase 4](docs/reports/phase-4-kubernetes.md).
+## How it works
 
-**[Status page](https://ghaith-saidani.github.io/elec-fr-mlops/)**, made every day, in English and [French](https://ghaith-saidani.github.io/elec-fr-mlops/fr/).
+```mermaid
+flowchart TB
+    DATA[(Public data of elec-fr-platform<br>read at an exact commit)] --> TRAIN[Weekly training<br>champion recipe and challenger]
+    TRAIN --> RULES{Written rules<br>on a year of replay}
+    RULES -->|accepted| CHAMP[Champion]
+    RULES -->|refused, with a reason| LOG[(state branch<br>MLflow, decisions, forecasts)]
+    CHAMP --> LOG
+    CHAMP --> LIVE[Daily live forecast]
+    CHAMP --> API[FastAPI image<br>Kubernetes, 2 replicas]
+    LIVE --> LOG
+    LOG --> WATCH[Daily checks<br>live error, drift, jobs]
+    DATA --> WATCH
+    WATCH --> ISSUES[GitHub issues]
+    WATCH --> PAGE[Status page]
+    ROLL[Rollback, one command] --> CHAMP
+```
+
+- **Track.** Each training records its data, its code and its result in MLflow. Any version can be trained again from this record, with identical forecasts.
+- **Compare.** Every Monday, a challenger must beat the champion by 3% over a year, without a serious loss on cold days or holidays. Every decision is logged, refusals included.
+- **Serve.** The champion is inside a Docker image. Two replicas answer in a local Kubernetes cluster.
+- **Watch.** Every day, three detectors separate wrong inputs, larger errors and corrected data. One problem opens one GitHub issue, which closes when the problem is over.
+
+## Results
+
+Everything in this section is a **replay of past days or a test, not live results**. Limits were chosen on 2025, and 2026 was kept for the results.
+
+| Question | Answer |
+|---|---|
+| Does a challenger win? | **No.** Boosted trees make 1,386 MW of error against 954 MW for the champion, over the last 365 days. They are refused |
+| Does the API change the forecast? | No. 17,448 hours of 2025 and 2026 equal the backtest |
+| Does an update of the cluster lose requests? | No. 0 of 528 failed during the update, and 0 of 436 during the rollback |
+| How fast is a stuck sensor found? | In 1 day, in all 33 trials |
+| How fast is a temperature 2 °C wrong everywhere found? | In 1 day typically, 2 at worst |
+| How many false alarms? | 4 in 364 days, or 0.33 a month |
+| What is missed? | **A demand 2% wrong is missed 3 times out of 4** |
+
+### What is not proven yet
+
+- **No live error is known.** The first live forecast is for 1 January 2027.
+- **No model was ever promoted**, because no challenger was better. The tests show that a better one would pass.
+- **A rollback of the real champion.** There is only one champion so far. The rollback is tested in CI, on the real data.
+- **Prometheus and Grafana are not built yet.** The API already publishes its metrics.
+
+## Technology choices
+
+| Need | Choice | Why |
+|---|---|---|
+| Tracking and registry | MLflow, in a SQLite file on a Git branch | No account and no secret. The price: no shared server, and one writer at a time |
+| Model files | skops | Unlike pickle, loading a file cannot run unknown code |
+| Decisions | Rules in one small Python module | Easy to read and to test |
+| Serving | FastAPI, one Docker image per champion | A rollback is a normal Kubernetes rollback |
+| Cluster | kind, plain Kubernetes files | Free, and the same on Windows and in CI |
+| Schedules, alerts and page | GitHub Actions, Issues and Pages | Free, without a server |
+| Drift | Own detectors | General tools tend to report seasons as drift |
 
 ## Run it
 
@@ -17,145 +74,51 @@ git clone https://github.com/Ghaith-Saidani/elec-fr-mlops.git
 cd elec-fr-mlops
 py -3.12 -m venv .venv
 .venv\Scripts\pip install -e ".[dev]"
-.venv\Scripts\python -m pytest -n auto
-.venv\Scripts\python -m elec_mlops reproduce --year 2026
+.venv\Scripts\python -m pytest -n auto -m "not replay"
+.venv\Scripts\python -m elec_mlops compare --last-day 2026-12-30
 ```
 
-Train a model, then train it again from its record and compare every hour:
+The last command replays a year and applies the promotion rules. [Running the project](docs/running.md) has all the rest: MLflow, the API, the cluster, drift, alerts and the rollback.
 
-```powershell
-.venv\Scripts\python -m elec_mlops train --data-commit eaf4f7107221ebbfd809f19a3a2ac05f6dc66bd0 --last-training-day 2026-12-27
-.venv\Scripts\python -m elec_mlops retrain --version 1
-```
+## Tests and CI
 
-This writes to the `state` folder, which Git ignores. To start from the models of the weekly job instead, once it has run, use `state-clone` first. It needs a `state` folder that does not exist yet:
+Every pull request runs, on real public data:
 
-```powershell
-.venv\Scripts\python -m elec_mlops state-clone
-```
+- unit tests on Linux and Windows, and a check that no recipe sees the future;
+- two weeks of training, a refresh and a rollback, saved in a temporary repository;
+- a model trained on one system and trained again on the other;
+- the API against the backtest, for each day of two years;
+- a new Kubernetes cluster: update, rollback and broken image, while clients keep asking.
 
-Open the MLflow interface, then go to <http://localhost:5000>:
+## Limits
 
-```powershell
-.venv\Scripts\python -m mlflow server --backend-store-uri sqlite:///state/mlflow.db --artifacts-destination state/artifacts
-```
+- **The model itself is not new.** Features and models come from elec-fr-platform. This project is about what happens around them.
+- **The cluster is a demonstration.** It runs on one computer or in CI. Only the status page is public.
+- **Nothing deploys a new champion to the cluster by itself.** It takes two commands.
+- **GitHub's scheduler gives no guarantee.** A missed live forecast stays missing.
+- **Little history.** The last year has 20 cold days and 11 holidays, and the drift reference rests on 2025 alone.
 
-## Champion and challengers
+## Cost: 0 €
 
-Every Monday, a version of each recipe is trained and [the rules](src/elec_mlops/promotion.py) decide. Every day, the champion forecasts tomorrow. The results are on the [`state` branch](https://github.com/Ghaith-Saidani/elec-fr-mlops/tree/state): `decisions.jsonl` and `live/`.
+No paid service and no bank card. These are the free limits that shaped the project:
 
-Apply the rules to past years. These are replays, not live results:
+| Service | Limit | Answer |
+|---|---|---|
+| GitHub Actions | Free for public repositories only | The repository stays public |
+| GitHub Actions | Schedules stop after 60 days without activity | Switched on again by hand |
+| Hosted MLflow | Needs an account and a token, with quotas | A file on a branch: 4.6 MB for 52 weekly versions |
+| Kubernetes | No free cluster was used | kind, on a computer or in CI |
 
-```powershell
-.venv\Scripts\python -m elec_mlops compare --last-day 2026-12-28
-.venv\Scripts\python -m elec_mlops refreshes --year 2026
-```
+## Read more
 
-Try the weekly and daily jobs on your own copy of the state. Nothing is pushed:
-
-```powershell
-.venv\Scripts\python -m elec_mlops state-clone
-.venv\Scripts\python -m elec_mlops latest
-.venv\Scripts\python -m elec_mlops weekly --data-commit <data_commit> --last-training-day <last_training_day>
-.venv\Scripts\python -m elec_mlops live
-.venv\Scripts\python -m elec_mlops status
-```
-
-Return to the previous champion with one command. The first line works on your copy, the second on the real state:
-
-```powershell
-.venv\Scripts\python -m elec_mlops rollback --reason "forecasts too low"
-gh workflow run rollback.yml -f action=rollback -f reason="forecasts too low"
-```
-
-After a rollback, the weekly job changes nothing until `release` is used in the same way.
-
-To add a model, read [adding a recipe](docs/adding-a-recipe.md).
-
-## Serve the champion
-
-You also need Docker. `export` writes the champion to the folder `bundle`, which must not exist yet, and prints the name of the image:
-
-```powershell
-.venv\Scripts\python -m elec_mlops state-clone
-.venv\Scripts\python -m elec_mlops export
-docker build -t elec-fr-demand-api:v1 .
-docker run --rm --read-only -p 8000:8000 elec-fr-demand-api:v1
-```
-
-In another window, ask for the example of the bundle, then open <http://localhost:8000/docs>:
-
-```powershell
-$example = (Get-Content bundle\check.json -Raw | ConvertFrom-Json).request | ConvertTo-Json -Depth 4
-(Invoke-RestMethod http://localhost:8000/predict -Method Post -Body $example).forecast
-```
-
-The [phase 3 report](docs/reports/phase-3-serving.md) says what is refused and why.
-
-## Run it in Kubernetes
-
-You also need `kubectl`, which comes with Docker Desktop, and [kind](https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0) v0.33.0, in the `PATH` or as `.tools\kind.exe`. The cluster runs in Docker on your computer, with its own settings file in `.cache`. Your other clusters are not touched.
-
-With the folders `state` and `bundle` of the section above:
-
-```powershell
-.venv\Scripts\python -m elec_mlops cluster create
-.venv\Scripts\python -m elec_mlops cluster deploy
-.venv\Scripts\python -m elec_mlops cluster smoke
-.venv\Scripts\python -m elec_mlops cluster status
-```
-
-The API answers at <http://127.0.0.1:30080/docs>. `status` fails if the version that answers is not the champion.
-
-Return to the image before the last update, and delete the cluster:
-
-```powershell
-.venv\Scripts\python -m elec_mlops cluster rollback
-.venv\Scripts\python -m elec_mlops cluster delete
-```
-
-The [phase 4 report](docs/reports/phase-4-kubernetes.md) gives the full rollback procedure: the state first, then the cluster.
-
-## Drift
-
-Three detectors check the newest public data, the live errors and the status of the data. The result is a [small JSON file](docs/drift-report.md). Nothing is pushed:
-
-```powershell
-.venv\Scripts\python -m elec_mlops state-clone
-.venv\Scripts\python -m elec_mlops drift
-```
-
-Measure the detectors on a past year with faults added on purpose, and choose their limits again on 2025. These are replays, not live results:
-
-```powershell
-.venv\Scripts\python -m elec_mlops drift-evaluate --year 2026
-.venv\Scripts\python -m elec_mlops drift-tune
-```
-
-Delays, missed faults and false alarms are in the [phase 6 report](docs/reports/phase-6-drift.md).
-
-## Alerts and status page
-
-Every day, [a workflow](.github/workflows/alerts.yml) looks for drift, missing live forecasts, failed or late jobs and old data. It opens one GitHub issue per problem, closes it when the problem is over, and publishes the status page. The rules are in the [phase 7 report](docs/reports/phase-7-alerts.md).
-
-Show the whole cycle with a test problem that means nothing. The first command opens an issue, the second closes it:
-
-```powershell
-gh workflow run alerts.yml -f test_problem=true
-gh workflow run alerts.yml
-```
-
-Do the same checks on your computer and make the page in the folder `site`. No issue is changed:
-
-```powershell
-.venv\Scripts\python -m elec_mlops state-clone
-.venv\Scripts\python -m elec_mlops drift
-.venv\Scripts\python -m elec_mlops check
-.venv\Scripts\python -m elec_mlops alert --dry-run
-```
+- [Plan, status and design decisions](docs/plan.md)
+- [Where each number comes from](docs/numbers.md)
+- [Running the project](docs/running.md) · [Adding a model](docs/adding-a-recipe.md) · [Format of the drift report](docs/drift-report.md)
+- Phase reports: [0, foundations](docs/reports/phase-0-foundations.md) · [1, tracking](docs/reports/phase-1-tracking.md) · [2, champion](docs/reports/phase-2-champion.md) · [3, serving](docs/reports/phase-3-serving.md) · [4, Kubernetes](docs/reports/phase-4-kubernetes.md) · [6, drift](docs/reports/phase-6-drift.md) · [7, alerts](docs/reports/phase-7-alerts.md)
 
 ## Data and licences
 
 - Electricity: éco2mix, RTE, published by [ODRÉ](https://odre.opendatasoft.com/), [Licence Ouverte 2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2-0).
-- Weather data by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Weather data by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its free API is for non-commercial use.
+- The data is transformed: hourly averages, and a national temperature.
 - Code: [MIT](LICENSE).
