@@ -24,7 +24,8 @@ The noon-cutoff model is written by Ghaith, any time after phase 2. Its interfac
 | [1. Tracking](reports/phase-1-tracking.md) | Built |
 | [2. Champion / challenger](reports/phase-2-champion.md) | Built. A rollback on the real state needs a second champion, so it waits for the first refresh |
 | [3. Serving](reports/phase-3-serving.md) | Built. The image is not published |
-| 4 and 5 | Not started |
+| [4. Kubernetes](reports/phase-4-kubernetes.md) | Built. The second version of the test was never champion |
+| 5 | Not started |
 | [6. Drift](reports/phase-6-drift.md) | Built. Live performance is `unknown` until 14 live days are scored |
 | [7. Alerts and status page](reports/phase-7-alerts.md) | Built. No live error to show before the demand of 1 January 2027 is known |
 | 8. README | Not started |

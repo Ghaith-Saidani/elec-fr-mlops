@@ -103,3 +103,14 @@ def test_live_says_when_the_day_is_already_stored(options, monkeypatch, capsys):
         "Forecast stored",
         "Already stored: the first forecast is kept",
     ]
+
+
+@pytest.mark.parametrize("served", [1, 3])
+def test_cluster_status_fails_when_another_version_answers(history, options, monkeypatch, served):
+    main(["train", "--data-commit", DATA_COMMIT, "--last-training-day", "2025-03-29", *options])
+    monkeypatch.setattr(__main__.cluster, "served_version", lambda: served)
+    if served == 1:
+        main(["cluster", "status", *options])
+    else:
+        with pytest.raises(SystemExit, match="does not serve the champion"):
+            main(["cluster", "status", *options])

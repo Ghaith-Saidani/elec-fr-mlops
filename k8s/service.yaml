@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: elec-fr-demand-api
+  labels:
+    app.kubernetes.io/name: elec-fr-demand-api
+spec:
+  # Open on this computer at http://127.0.0.1:30080, see kind.yaml.
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: elec-fr-demand-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      nodePort: 30080
