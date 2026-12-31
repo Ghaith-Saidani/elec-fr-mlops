@@ -236,8 +236,8 @@ jobs:
       # trained up to an earlier day and registered in this copy of the state only.
       - run: |
           python -m elec_mlops train --data-commit "$DATA_COMMIT" --last-training-day 2026-12-20 \
-            | tee train.txt
-          version="$(sed -n 's/^Version \([0-9]*\),.*/\1/p' train.txt)"
+            | tee "$RUNNER_TEMP/train.txt"
+          version="$(sed -n 's/^Version \([0-9]*\),.*/\1/p' "$RUNNER_TEMP/train.txt")"
           python -m elec_mlops export --version "$version" --output bundle-second
       - run: |
           python -m elec_mlops cluster drill --first bundle --second bundle-second \
