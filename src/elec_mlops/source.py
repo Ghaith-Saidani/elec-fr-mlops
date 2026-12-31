@@ -61,8 +61,8 @@ def fetch_data(commit: str, cache: Path = CACHE, url: str = REPOSITORY) -> Path:
     return folder
 
 
-def fetch_holidays(cache: Path = CACHE) -> pd.Series:
-    """French public holidays, from the same commit as the elec_fr package."""
+def holidays_file(cache: Path = CACHE) -> Path:
+    """The list of French public holidays, from the same commit as the elec_fr package."""
     commit = upstream_commit()
     file = cache / f"holidays-{commit}.csv"
     if not file.exists():
@@ -72,7 +72,11 @@ def fetch_holidays(cache: Path = CACHE) -> pd.Series:
         temporary = file.with_suffix(f".{os.getpid()}.tmp")
         temporary.write_bytes(response.content)
         temporary.replace(file)
-    return pd.read_csv(file, parse_dates=["holiday_date"])["holiday_date"]
+    return file
+
+
+def fetch_holidays(cache: Path = CACHE) -> pd.Series:
+    return pd.read_csv(holidays_file(cache), parse_dates=["holiday_date"])["holiday_date"]
 
 
 def load_hours(data: Path, holidays: pd.Series) -> pd.DataFrame:

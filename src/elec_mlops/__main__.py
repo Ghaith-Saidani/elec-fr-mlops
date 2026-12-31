@@ -7,7 +7,7 @@ from pathlib import Path
 
 from elec_fr.api import DataError
 
-from elec_mlops import champion, decisions, live, replay, state, train
+from elec_mlops import champion, decisions, export, live, replay, state, train
 from elec_mlops.promotion import Reason
 from elec_mlops.recipes import RECIPES, get_recipe
 from elec_mlops.replay import show_reasons
@@ -80,6 +80,11 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
 
     command = commands.add_parser("state-push", parents=[in_state], help="commit and push it")
     command.add_argument("--message", required=True)
+
+    command = commands.add_parser(
+        "export", parents=[in_state], help="write the bundle of the champion, for the image"
+    )
+    command.add_argument("--output", type=Path, default=export.FOLDER, help="a new folder")
     return parser.parse_args(argv)
 
 
@@ -115,6 +120,10 @@ def run(arguments: argparse.Namespace) -> None:
         case "state-push":
             saved = state.save(arguments.state, arguments.message)
             print("Saved" if saved else "Nothing to save")
+        case "export":
+            manifest = export.export(arguments.state, arguments.output)
+            print(f"model_version={manifest['model_version']}")
+            print(f"image={export.IMAGE}:v{manifest['model_version']}")
         case "weekly":
             print("Scores are a REPLAY of past days, not live results")
             now = datetime.now(UTC)
