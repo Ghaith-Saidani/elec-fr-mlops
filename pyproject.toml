@@ -11,12 +11,14 @@ license = "MIT"
 dependencies = [
     # The only place where the version of elec-fr-platform is chosen.
     "elec-fr @ git+https://github.com/Ghaith-Saidani/elec-fr-platform@f4a5e48f001297ff777b4bd26e7974d17cf7e520",
+    "mlflow==3.19.0",
     "pandas>=3.0,<4",
     "requests>=2.34,<3",
+    "skops==0.16.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9.2,<10", "ruff==0.17.8"]
+dev = ["pytest>=9.2,<10", "pytest-xdist>=3.6,<4", "ruff==0.17.8"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

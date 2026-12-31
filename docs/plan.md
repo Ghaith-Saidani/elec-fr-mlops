@@ -21,7 +21,8 @@ The noon-cutoff model is written by Ghaith, any time after phase 2.
 | Phase | Status |
 |---|---|
 | [0. Foundations](reports/phase-0-foundations.md) | Built |
-| 1 to 8 | Not started |
+| [1. Tracking](reports/phase-1-tracking.md) | Built. The weekly job can only be tried after the merge |
+| 2 to 8 | Not started |
 
 ## Decisions
 
