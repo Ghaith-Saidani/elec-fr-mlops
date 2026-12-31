@@ -1,18 +1,22 @@
+import os
 import subprocess
 
-import numpy as np
-import pandas as pd
-import pytest
+# Tests already run in parallel. Read by scikit-learn when it is imported.
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 
-from elec_mlops import train
-from elec_mlops.source import add_calendar
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+import pytest  # noqa: E402
+
+from elec_mlops import train  # noqa: E402
+from elec_mlops.source import add_calendar  # noqa: E402
 
 DATA_COMMIT = "d" * 40
 REPO_COMMIT = "c" * 40
 NOT_MEASURED_FROM = "2025-03-31"
 
 
-def small_history(first="2025-01-01", days=90) -> pd.DataFrame:
+def small_history(first="2025-01-01", days=90, not_measured_from=NOT_MEASURED_FROM) -> pd.DataFrame:
     """Demand with a daily and a weekly shape, plus noise. The end is not measured yet."""
     local = pd.date_range(first, periods=days * 24, freq="h", tz="Europe/Paris")
     noise = np.random.default_rng(0).normal(size=(2, len(local)))
@@ -29,7 +33,7 @@ def small_history(first="2025-01-01", days=90) -> pd.DataFrame:
             "temperature_forecast_c": temperature,
         }
     )
-    hours.loc[hours["local_time"] >= NOT_MEASURED_FROM, "demand_mw"] = None
+    hours.loc[hours["local_time"] >= not_measured_from, "demand_mw"] = None
     return add_calendar(hours, pd.Series(pd.to_datetime(["2025-01-01"])))
 
 
