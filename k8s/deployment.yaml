@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: elec-fr-demand-api
+  labels:
+    app.kubernetes.io/name: elec-fr-demand-api
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  # A new pod is ready before an old one stops.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  # Longer than the start-up probe allows. Then the update is reported as failed.
+  progressDeadlineSeconds: 90
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: elec-fr-demand-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: elec-fr-demand-api
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # 5 s of preStop, then at most 20 s for the running requests (see the Dockerfile).
+      terminationGracePeriodSeconds: 35
+      containers:
+        - name: api
+          # Replaced by `cluster deploy`, which knows the version. Applied as it is, this name is
+          # not found and the pods that run keep answering: no version comes back by accident.
+          image: elec-fr-demand-api:chosen-by-cluster-deploy
+          # The image is loaded into the node, and is on no registry.
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8000
+          # The port opens once the bundle was loaded, good or bad: 5 to 11 s in phase 3.
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 1
+            timeoutSeconds: 3
+            failureThreshold: 60
+          # Only a pod whose champion made its example again gets requests. A bad bundle stays
+          # here, with its reason in /ready. A restart would not repair it.
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Restart a process that no longer answers. Slow, because a busy pod is not a dead one.
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          lifecycle:
+            # The Service needs a moment to stop sending requests to a pod that ends.
+            preStop:
+              sleep:
+                seconds: 5
+          # Phase 3 measured 133 to 138 MB, and one core for a forecast.
+          resources:
+            requests: { cpu: 250m, memory: 192Mi }
+            limits: { cpu: "1", memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

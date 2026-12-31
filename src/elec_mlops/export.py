@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 from elec_fr.api import DataError
 from elec_fr.model import Model
+from mlflow.exceptions import MlflowException
 
 from elec_mlops import bundle, state, train
 from elec_mlops.champion import checked_champion
@@ -17,11 +18,20 @@ IMAGE = "elec-fr-demand-api"
 DAYS_BACK = 7
 
 
-def export(folder: Path, output: Path) -> dict:
-    """Write the bundle of the current champion and return its manifest. The state is only read."""
+def export(folder: Path, output: Path, number: int | None = None) -> dict:
+    """Write the bundle of the champion and return its manifest. The state is only read.
+
+    `number` takes another registered version instead: for a test, never for the real service.
+    """
     code = repo_commit()
     client = state.client(folder)
-    version = checked_champion(client, folder)
+    if number is None:
+        version = checked_champion(client, folder)
+    else:
+        try:
+            version = client.get_model_version(train.MODEL, str(number))
+        except MlflowException as error:
+            raise DataError(f"No version {number} in this state") from error
     run = client.get_run(version.run_id)
     recipe, params, tags = train.recipe_of(run), run.data.params, run.data.tags
     model = train.load_model(folder, version)

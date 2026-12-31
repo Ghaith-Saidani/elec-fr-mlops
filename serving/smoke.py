@@ -1,6 +1,8 @@
 """Check a running image from the inside. It needs no network, and nothing but Python:
 
 docker exec -i <container> python - < serving/smoke.py
+
+With --pod, it runs in Kubernetes: a pod has a network, but must have no token for the cluster.
 """
 
 import importlib.util
@@ -84,12 +86,15 @@ results = {
     "gives its version to Prometheus": f'model_version="{manifest["model_version"]}"' in metrics,
     "is not root": os.getuid() != 0,
     "cannot write": not any(map(can_write, ("/app", "/tmp", "/app/bundle"))),
-    "has no network": network_is_off(),
     "has no pip, Git or compiler": not any(map(shutil.which, ("pip", "git", "gcc"))),
     "has no MLflow, BigQuery or pytest": not any(
         map(importlib.util.find_spec, ("mlflow", "google", "pytest"))
     ),
 }
+if "--pod" in sys.argv:
+    results["has no Kubernetes token"] = not Path("/var/run/secrets/kubernetes.io").exists()
+else:
+    results["has no network"] = network_is_off()
 for name, passed in results.items():
     print(f"{'ok  ' if passed else 'FAIL'}  {name}")
 print(f"version {ready['model_version']}, largest difference {max(gaps)} MW")

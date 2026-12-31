@@ -7,7 +7,7 @@ from pathlib import Path
 
 from elec_fr.api import DataError
 
-from elec_mlops import champion, decisions, export, live, replay, state, train
+from elec_mlops import champion, cluster, decisions, export, live, replay, state, train
 from elec_mlops.promotion import Reason
 from elec_mlops.recipes import RECIPES, get_recipe
 from elec_mlops.replay import show_reasons
@@ -85,6 +85,29 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
         "export", parents=[in_state], help="write the bundle of the champion, for the image"
     )
     command.add_argument("--output", type=Path, default=export.FOLDER, help="a new folder")
+    command.add_argument("--version", type=int, help="another version than the champion, for tests")
+
+    command = commands.add_parser(
+        "cluster", help="the API in a Kubernetes cluster on this computer"
+    )
+    actions = command.add_subparsers(dest="action", required=True)
+    actions.add_parser("create", help="create the cluster, empty")
+    for name, text in {
+        "deploy": "build, load and start the image of a bundle",
+        "smoke": "check the pods, and a real forecast",
+    }.items():
+        action = actions.add_parser(name, help=text)
+        action.add_argument("--bundle", type=Path, default=export.FOLDER)
+    actions.add_parser("rollback", help="return to the image before the last update")
+    actions.add_parser(
+        "status", parents=[in_state], help="compare the version that answers with the champion"
+    )
+    action = actions.add_parser(
+        "drill", help="update, roll back and break the API of a test cluster, under requests"
+    )
+    action.add_argument("--first", type=Path, required=True, help="a bundle")
+    action.add_argument("--second", type=Path, required=True, help="a bundle of another version")
+    actions.add_parser("delete", help="delete the cluster")
     return parser.parse_args(argv)
 
 
@@ -121,9 +144,11 @@ def run(arguments: argparse.Namespace) -> None:
             saved = state.save(arguments.state, arguments.message)
             print("Saved" if saved else "Nothing to save")
         case "export":
-            manifest = export.export(arguments.state, arguments.output)
+            manifest = export.export(arguments.state, arguments.output, arguments.version)
             print(f"model_version={manifest['model_version']}")
             print(f"image={export.IMAGE}:v{manifest['model_version']}")
+        case "cluster":
+            run_cluster(arguments)
         case "weekly":
             print("Scores are a REPLAY of past days, not live results")
             now = datetime.now(UTC)
@@ -155,6 +180,33 @@ def run(arguments: argparse.Namespace) -> None:
         case "refreshes":
             print(f"REPLAY of {arguments.year}, not live results")
             replay.refreshes(get_recipe(arguments.recipe), arguments.data_commit, arguments.year)
+
+
+def run_cluster(arguments: argparse.Namespace) -> None:
+    match arguments.action:
+        case "create":
+            cluster.create()
+        case "deploy":
+            print(f"{cluster.deploy(arguments.bundle)} answers at {cluster.URL}")
+        case "smoke":
+            cluster.smoke(arguments.bundle)
+        case "rollback":
+            before = cluster.image_in_use()
+            cluster.rollback()
+            print(f"{cluster.image_in_use()} answers again, instead of {before}")
+            print("Compare with the champion: cluster status")
+        case "status":
+            wanted = int(
+                champion.checked_champion(state.client(arguments.state), arguments.state).version
+            )
+            served = cluster.served_version()
+            print(f"champion_version={wanted}\nserved_version={served}")
+            if served != wanted:
+                sys.exit("The cluster does not serve the champion. Export it, then: cluster deploy")
+        case "drill":
+            cluster.drill(arguments.first, arguments.second)
+        case "delete":
+            cluster.delete()
 
 
 def show_decision(decision: dict) -> None:
