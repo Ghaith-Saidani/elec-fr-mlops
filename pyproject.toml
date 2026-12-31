@@ -26,6 +26,9 @@ dev = ["elec-fr-mlops[serving]", "httpx>=0.29,<1", "pytest>=9.2,<10", "pytest-xd
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+elec_mlops = ["drift_limits.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]

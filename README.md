@@ -90,6 +90,24 @@ $example = (Get-Content bundle\check.json -Raw | ConvertFrom-Json).request | Con
 
 The [phase 3 report](docs/reports/phase-3-serving.md) says what is refused and why.
 
+## Drift
+
+Three detectors check the newest public data, the live errors and the status of the data. The result is a [small JSON file](docs/drift-report.md). Nothing is pushed:
+
+```powershell
+.venv\Scripts\python -m elec_mlops state-clone
+.venv\Scripts\python -m elec_mlops drift
+```
+
+Measure the detectors on a past year with faults added on purpose, and choose their limits again on 2025. These are replays, not live results:
+
+```powershell
+.venv\Scripts\python -m elec_mlops drift-evaluate --year 2026
+.venv\Scripts\python -m elec_mlops drift-tune
+```
+
+Delays, missed faults and false alarms are in the [phase 6 report](docs/reports/phase-6-drift.md).
+
 ## Data and licences
 
 - Electricity: éco2mix, RTE, published by [ODRÉ](https://odre.opendatasoft.com/), [Licence Ouverte 2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2-0).

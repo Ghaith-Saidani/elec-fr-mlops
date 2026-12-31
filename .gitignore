@@ -18,3 +18,6 @@ credentials*.json
 
 # Exported champions
 /bundle*/
+
+# Report of the drift command
+/drift.json
