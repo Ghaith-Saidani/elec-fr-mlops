@@ -130,6 +130,20 @@ Every day at 12:37 in Paris, the champion forecasts tomorrow. The result goes to
 
 All three share one queue. By default GitHub keeps a single waiting run and cancels the others, so `queue: max` is set.
 
+## First real runs
+
+31 December 2026, started by hand from `main`, one right after the other. The second and third waited for the first, as intended.
+
+| Run | Result | Effect on `state`, checked afterwards |
+|---|---|---|
+| [Weekly](https://github.com/Ghaith-Saidani/elec-fr-mlops/actions/runs/52882914452) | Success | Versions 2 (ridge) and 3 (trees), and two refusals in the log. Version 1 stays champion |
+| [Daily](https://github.com/Ghaith-Saidani/elec-fr-mlops/actions/runs/52882929301) | Success | 24 hours stored for 1 January 2027: the first live forecast |
+| [Rollback](https://github.com/Ghaith-Saidani/elec-fr-mlops/actions/runs/52882944600) | Refused: "No previous champion before version 1" | Nothing written |
+
+The refresh was refused because no newer data existed: version 1 was already trained up to 30 December.
+
+**Not proven yet: a successful rollback on the real state.** It needs a second champion, so it must wait for the first accepted refresh. CI does the whole sequence on the real data, but in a temporary repository: two weekly runs, a refresh, a rollback.
+
 ## Known limits
 
 - **The state grows faster.** A trees model takes 266 KB, against 56 KB for the ridge. With both, about 17 MB a year. This is an estimate.
