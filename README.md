@@ -4,7 +4,7 @@
 
 The full life of a model, for 0 €: track, compare, promote, serve, monitor, alert and roll back. It adds an MLOps layer to [elec-fr-platform](https://github.com/Ghaith-Saidani/elec-fr-platform), which forecasts French electricity demand for the next day.
 
-> **Work in progress.** Phases 0 to 3 of 8 are built: the published scores are reproduced from public files, models are tracked and can be trained again, written rules decide who is the champion, and an API serves it. See the [plan and decisions](docs/plan.md), and the reports of [phase 0](docs/reports/phase-0-foundations.md), [phase 1](docs/reports/phase-1-tracking.md), [phase 2](docs/reports/phase-2-champion.md) and [phase 3](docs/reports/phase-3-serving.md).
+> **Work in progress.** Phases 0 to 4 of 8 are built: the published scores are reproduced from public files, models are tracked and can be trained again, written rules decide who is the champion, and an API serves it in a Kubernetes cluster. See the [plan and decisions](docs/plan.md), and the reports of [phase 0](docs/reports/phase-0-foundations.md), [phase 1](docs/reports/phase-1-tracking.md), [phase 2](docs/reports/phase-2-champion.md), [phase 3](docs/reports/phase-3-serving.md) and [phase 4](docs/reports/phase-4-kubernetes.md).
 
 ## Run it
 
@@ -89,6 +89,30 @@ $example = (Get-Content bundle\check.json -Raw | ConvertFrom-Json).request | Con
 ```
 
 The [phase 3 report](docs/reports/phase-3-serving.md) says what is refused and why.
+
+## Run it in Kubernetes
+
+You also need `kubectl`, which comes with Docker Desktop, and [kind](https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0) v0.33.0, in the `PATH` or as `.tools\kind.exe`. The cluster runs in Docker on your computer, with its own settings file in `.cache`. Your other clusters are not touched.
+
+With the folders `state` and `bundle` of the section above:
+
+```powershell
+.venv\Scripts\python -m elec_mlops cluster create
+.venv\Scripts\python -m elec_mlops cluster deploy
+.venv\Scripts\python -m elec_mlops cluster smoke
+.venv\Scripts\python -m elec_mlops cluster status
+```
+
+The API answers at <http://127.0.0.1:30080/docs>. `status` fails if the version that answers is not the champion.
+
+Return to the image before the last update, and delete the cluster:
+
+```powershell
+.venv\Scripts\python -m elec_mlops cluster rollback
+.venv\Scripts\python -m elec_mlops cluster delete
+```
+
+The [phase 4 report](docs/reports/phase-4-kubernetes.md) gives the full rollback procedure: the state first, then the cluster.
 
 ## Data and licences
 
