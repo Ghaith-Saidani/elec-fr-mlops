@@ -28,7 +28,7 @@ class SameAsMorning:
         return features["morning"].to_numpy()
 
 
-TOY_NOON = Recipe("toy-noon", 12, morning_mean, SameAsMorning, ("toys.SameAsMorning",))
+TOY_NOON = Recipe("toy-noon", 12, 1, morning_mean, SameAsMorning, ("toys.SameAsMorning",))
 # Reads the hour from 12:00 to 13:00, which is after its cutoff.
 CHEATING_NOON = replace(
     TOY_NOON, name="cheating-noon", build_features=lambda hours: morning_mean(hours, 12)

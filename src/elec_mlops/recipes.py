@@ -51,6 +51,7 @@ def known_at(hours: pd.DataFrame, day: pd.Timestamp, cutoff_hour: int) -> pd.Dat
 class Recipe:
     name: str  # identifies the recipe for ever: change it when the features or the model change
     cutoff_hour: int  # hour of day D in Paris: 0 for midnight, 12 for noon
+    history_days: int  # days before the target day that its features need
     build_features: Callable[[pd.DataFrame], pd.DataFrame]  # same index as the hours it receives
     make_model: Callable[[], Model]
     trusted: tuple[str, ...]  # classes that the stored model may contain
@@ -72,7 +73,8 @@ class Recipe:
 
     def forecast(self, model: Model, hours: pd.DataFrame, day: pd.Timestamp) -> pd.Series:
         """Forecast each hour of `day`. An hour with a missing input stays empty."""
-        known, features = self.inputs(hours, day)
+        recent = hours[hours["local_date"] >= day - self.history_days * DAY]
+        known, features = self.inputs(recent, day)
         target = known["local_date"] == day
         result = pd.Series(float("nan"), index=hours.index[hours["local_date"] == day])
         if target.any():
@@ -82,10 +84,15 @@ class Recipe:
         return result
 
 
-RIDGE = Recipe("ridge-v1", 0, build_features, HourlyRidge, ("elec_fr.model.HourlyRidge",))
+# The oldest input is the demand 14 days before, or 15 when an hour is missing.
+HISTORY_DAYS = 15
+RIDGE = Recipe(
+    "ridge-v1", 0, HISTORY_DAYS, build_features, HourlyRidge, ("elec_fr.model.HourlyRidge",)
+)
 TREES = Recipe(
     "trees-v1",
     0,
+    HISTORY_DAYS,
     build_features,
     BoostedTrees,
     (

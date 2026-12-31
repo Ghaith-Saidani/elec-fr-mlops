@@ -88,6 +88,16 @@ def test_gives_one_number_for_each_hour_of_the_day(recipe, hours, models, day):
 
 
 @every_recipe
+@pytest.mark.parametrize("day", DAYS, ids=str)
+def test_the_declared_history_is_enough(recipe, hours, day):
+    # The backtest, the live job and later the API only give this many days.
+    recent = hours[hours["local_date"] >= day - pd.Timedelta(days=recipe.history_days)]
+    pd.testing.assert_frame_equal(
+        features_of(recipe, hours, day), features_of(recipe, recent, day), check_exact=True
+    )
+
+
+@every_recipe
 def test_training_twice_gives_the_same_forecast(recipe, hours, models):
     again = recipe.train(hours, LAST_TRAINING_DAY)
     pd.testing.assert_series_equal(

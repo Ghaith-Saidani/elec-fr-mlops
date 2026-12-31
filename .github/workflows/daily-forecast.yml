@@ -1,0 +1,51 @@
+name: Daily forecast
+
+# Forecasts tomorrow with the champion and stores it on the `state` branch, once and for all.
+# A missed day stays missing.
+on:
+  schedule:
+    # After noon, so that a recipe with a noon cutoff can use this job.
+    - cron: "37 12 * * *"
+      timezone: Europe/Paris
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One writer of the `state` branch at a time. The others wait, and none is dropped.
+concurrency:
+  group: state
+  queue: max
+
+jobs:
+  forecast:
+    # Only reviewed code may write the state.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash # stops when a command before a pipe fails, unlike the default
+    env:
+      GIT_AUTHOR_NAME: Ghaith Saidani
+      GIT_AUTHOR_EMAIL: 100580313+Ghaith-Saidani@users.noreply.github.com
+      GIT_COMMITTER_NAME: Ghaith Saidani
+      GIT_COMMITTER_EMAIL: 100580313+Ghaith-Saidani@users.noreply.github.com
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+      - run: python -m elec_mlops state-clone
+      - run: python -m elec_mlops live
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: Store the forecast of tomorrow
+        run: |
+          gh auth setup-git
+          python -m elec_mlops state-push --message "$MESSAGE"

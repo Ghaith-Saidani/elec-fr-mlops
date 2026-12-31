@@ -15,6 +15,7 @@ dependencies = [
     "pandas>=3.0,<4",
     "requests>=2.34,<3",
     "skops==0.16.0",
+    "threadpoolctl>=3.1,<4",
 ]
 
 [project.optional-dependencies]
@@ -26,7 +27,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-addopts = "--strict-markers"
+addopts = "--strict-markers --dist loadgroup"
 markers = ["replay: replays a full year on the real public data (needs network, about 30 s)"]
 
 [tool.ruff]

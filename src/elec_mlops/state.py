@@ -18,6 +18,8 @@ BRANCH = "state"
 FOLDER = ROOT / "state"
 URL = "https://github.com/Ghaith-Saidani/elec-fr-mlops"
 ARTIFACTS = "mlflow-artifacts:/"
+# Files that only grow: the decisions and the live forecasts.
+APPEND_ONLY = ("decisions.jsonl", "live")
 
 
 def clone(folder: Path = FOLDER, url: str = URL) -> None:
@@ -34,11 +36,27 @@ def clone(folder: Path = FOLDER, url: str = URL) -> None:
     (folder / ".gitattributes").write_text("* -text\n", encoding="utf-8", newline="\n")
 
 
-def save(folder: Path, message: str) -> None:
-    """Commit and push. Never forced: if someone else pushed first, this fails."""
+def save(folder: Path, message: str) -> bool:
+    """Commit and push. Return False if nothing changed.
+
+    Never forced: if someone else pushed first, this fails.
+    """
+    require_history(folder)
     git("-C", str(folder), "add", "--all")
+    if not git("-C", str(folder), "status", "--porcelain"):
+        return False
     git("-C", str(folder), "commit", "-q", "-m", message)
     git("-C", str(folder), "push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}")
+    return True
+
+
+def require_history(folder: Path) -> None:
+    """Refuse to save if a past decision or a past live forecast was changed or removed."""
+    for name in git("-C", str(folder), "ls-files", "--", *APPEND_ONLY).splitlines():
+        saved = git("-C", str(folder), "show", f"HEAD:{name}")
+        file = folder / name
+        if not file.exists() or not file.read_text(encoding="utf-8").startswith(saved):
+            raise DataError(f"{name}: lines can only be added at the end")
 
 
 def client(folder: Path) -> MlflowClient:

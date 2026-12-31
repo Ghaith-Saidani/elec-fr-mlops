@@ -1,7 +1,7 @@
 import pytest
 from conftest import DATA_COMMIT
 
-from elec_mlops import __main__, source
+from elec_mlops import __main__, champion, promotion, source, train
 from elec_mlops.__main__ import main
 
 
@@ -59,3 +59,47 @@ def test_reproduce_still_works(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "REPLAY of 2025" in out
     assert source.upstream_commit() in out
+
+
+@pytest.fixture
+def quick(monkeypatch):
+    """Short windows, because each forecast day costs time."""
+    monkeypatch.setattr(train, "REPLAY_DAYS", 1)
+    monkeypatch.setattr(champion, "WINDOW_DAYS", 7)
+    monkeypatch.setattr(champion, "REFRESH_DAYS", 7)
+    # Models trained on so few days move more from one week to the next.
+    monkeypatch.setattr(promotion, "MAX_CHANGE_MW", 1_000)
+
+
+def test_a_week_a_rollback_and_a_release_from_the_command_line(history, options, quick, capsys):
+    for day in ("2025-03-20", "2025-03-27"):
+        main(["weekly", "--data-commit", DATA_COMMIT, "--last-training-day", day, *options])
+    out = capsys.readouterr().out
+    assert "REPLAY" in out
+    assert "PROMOTION of version 2 (trees-v1): refused" in out
+    assert "FAIL  margin" in out
+    main(["rollback", "--reason", "test", *options])
+    main(["status", *options])
+    out = capsys.readouterr().out
+    assert "champion_version=1" in out
+    assert "on_hold=yes: test" in out
+    main(["release", "--reason", "done", *options])
+    main(["status", *options])
+    assert "on_hold=no" in capsys.readouterr().out
+
+
+def test_a_rollback_needs_a_reason(options, capsys):
+    with pytest.raises(SystemExit):
+        main(["rollback", *options])
+    assert "--reason" in capsys.readouterr().err
+
+
+def test_live_says_when_the_day_is_already_stored(options, monkeypatch, capsys):
+    answers = iter([True, False])
+    monkeypatch.setattr(__main__.live, "run", lambda folder, now: next(answers))
+    main(["live", *options])
+    main(["live", *options])
+    assert capsys.readouterr().out.splitlines() == [
+        "Forecast stored",
+        "Already stored: the first forecast is kept",
+    ]

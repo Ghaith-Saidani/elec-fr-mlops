@@ -2,16 +2,17 @@
 
 import argparse
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from elec_fr.api import DataError
 
-from elec_mlops import state, train
+from elec_mlops import champion, decisions, live, replay, state, train
+from elec_mlops.promotion import Reason
+from elec_mlops.recipes import RECIPES, get_recipe
+from elec_mlops.replay import show_reasons
 from elec_mlops.reproduce import REFERENCE_DATA_COMMIT, reproduce
 from elec_mlops.source import latest_data_commit, upstream_commit
-
-# Other processors may round the last digits differently. Published forecasts have one decimal.
-SAME_MW = 1e-6
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -37,6 +38,35 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     command = commands.add_parser("train", parents=[in_state], help="train and register a version")
     command.add_argument("--data-commit", required=True)
     command.add_argument("--last-training-day", required=True, help="such as 2026-12-27")
+    command.add_argument("--recipe", choices=RECIPES, default="ridge-v1")
+
+    command = commands.add_parser(
+        "weekly", parents=[in_state], help="train every recipe, then decide who is the champion"
+    )
+    command.add_argument("--data-commit", required=True)
+    command.add_argument("--last-training-day", required=True, help="such as 2026-12-27")
+
+    commands.add_parser("live", parents=[in_state], help="forecast tomorrow with the champion")
+    commands.add_parser("status", parents=[in_state], help="show the champion and the last choices")
+    for name, text in {
+        "rollback": "return to the previous champion, and stop automatic changes",
+        "release": "allow automatic changes again after a rollback",
+    }.items():
+        command = commands.add_parser(name, parents=[in_state], help=text)
+        command.add_argument("--reason", required=True, help="written in the decision log")
+
+    command = commands.add_parser("compare", help="apply the promotion rules to a past year")
+    command.add_argument("--champion", choices=RECIPES, default="ridge-v1")
+    command.add_argument("--challenger", choices=RECIPES, default="trees-v1")
+    command.add_argument("--last-day", required=True, help="end of the 365 days")
+    command.add_argument("--data-commit", default=REFERENCE_DATA_COMMIT)
+
+    command = commands.add_parser(
+        "refreshes", help="apply the refresh rules to each week of a year"
+    )
+    command.add_argument("--year", type=int, choices=(2025, 2026), required=True)
+    command.add_argument("--recipe", choices=RECIPES, default="ridge-v1")
+    command.add_argument("--data-commit", default=REFERENCE_DATA_COMMIT)
 
     command = commands.add_parser(
         "retrain", parents=[in_state], help="train a version again and compare the forecasts"
@@ -65,7 +95,10 @@ def run(arguments: argparse.Namespace) -> None:
             print(f"last_training_day={train.last_complete_day(train.load(commit)):%Y-%m-%d}")
         case "train":
             number, metrics = train.train(
-                arguments.data_commit, arguments.last_training_day, arguments.state
+                arguments.data_commit,
+                arguments.last_training_day,
+                arguments.state,
+                get_recipe(arguments.recipe),
             )
             print(f"Version {number}, trained up to {arguments.last_training_day}")
             print("REPLAY of past days, not live results")
@@ -73,14 +106,68 @@ def run(arguments: argparse.Namespace) -> None:
         case "retrain":
             result = train.retrain(arguments.version, arguments.state)
             show(result)
-            if result["largest_difference_mw"] > SAME_MW:
+            if result["largest_difference_mw"] > train.SAME_MW:
                 sys.exit("The forecasts differ from those of the stored model")
             exact = result["different_hours"] == 0
-            print("The forecasts are identical" + ("" if exact else f" within {SAME_MW} MW"))
+            print("The forecasts are identical" + ("" if exact else f" within {train.SAME_MW} MW"))
         case "state-clone":
             state.clone(arguments.state, arguments.url)
         case "state-push":
-            state.save(arguments.state, arguments.message)
+            saved = state.save(arguments.state, arguments.message)
+            print("Saved" if saved else "Nothing to save")
+        case "weekly":
+            print("Scores are a REPLAY of past days, not live results")
+            now = datetime.now(UTC)
+            for decision in champion.weekly(
+                arguments.data_commit, arguments.last_training_day, arguments.state, now
+            ):
+                show_decision(decision)
+        case "live":
+            now = datetime.now(UTC)
+            stored = live.run(arguments.state, now)
+            print("Forecast stored" if stored else "Already stored: the first forecast is kept")
+        case "rollback":
+            before, after = champion.rollback(arguments.state, arguments.reason, datetime.now(UTC))
+            print(f"The champion is version {after} again, instead of {before}")
+            print("Automatic changes are stopped. To allow them: release --reason ...")
+        case "release":
+            champion.release(arguments.state, arguments.reason, datetime.now(UTC))
+            print("The next weekly run may change the champion again")
+        case "status":
+            show_status(arguments.state)
+        case "compare":
+            print("REPLAY of past days, not live results")
+            replay.compare(
+                get_recipe(arguments.champion),
+                get_recipe(arguments.challenger),
+                train.load(arguments.data_commit),
+                arguments.last_day,
+            )
+        case "refreshes":
+            print(f"REPLAY of {arguments.year}, not live results")
+            replay.refreshes(get_recipe(arguments.recipe), arguments.data_commit, arguments.year)
+
+
+def show_decision(decision: dict) -> None:
+    candidate = decision["candidate"]
+    print(
+        f"\n{decision['kind'].upper()} of version {candidate['version']} ({candidate['recipe']}): "
+        f"{'accepted' if decision['accepted'] else 'refused'}. "
+        f"Champion: version {decision['champion_after']}"
+    )
+    show_reasons([Reason(**reason) for reason in decision["reasons"]])
+
+
+def show_status(folder: Path) -> None:
+    version = champion.checked_champion(state.client(folder), folder)
+    print(f"champion_version={version.version}")
+    log = decisions.read(folder)
+    hold = decisions.hold(log)
+    print(f"on_hold={'yes: ' + hold['reason'] if hold else 'no'}")
+    for decision in log[-5:]:
+        accepted = "accepted" if decision["accepted"] else "refused"
+        change = f"{decision['champion_before']} -> {decision['champion_after']}"
+        print(f"{decision['date_utc']}  {decision['kind']:<10} {accepted:<9} champion {change}")
 
 
 def show(values: dict[str, float]) -> None:

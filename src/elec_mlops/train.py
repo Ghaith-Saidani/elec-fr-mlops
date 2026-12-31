@@ -1,7 +1,7 @@
 """Train a model on an exact version of the data, record it in MLflow, and train it again.
 
-The training itself is the one of elec_fr. This module only records what went in and what came
-out. It never promotes a model: that is the work of phase 2.
+The recipe does the training. This module only records what went in and what came out. It never
+promotes a model: that is the work of champion.py.
 """
 
 import platform
@@ -13,13 +13,15 @@ import numpy as np
 import pandas as pd
 import skops.io
 from elec_fr.api import DataError
-from elec_fr.backtest import backtest, comparable, score, train_and_predict
-from elec_fr.features import build_features
-from elec_fr.model import HourlyRidge
+from elec_fr.backtest import score
+from elec_fr.model import Model
+from mlflow.entities import Run
 from mlflow.entities.model_registry import ModelVersion
 from mlflow.exceptions import MlflowException
 
 from elec_mlops import state
+from elec_mlops.backtest import backtest
+from elec_mlops.recipes import DAY, RIDGE, Recipe, get_recipe
 from elec_mlops.source import (
     REPOSITORY,
     fetch_data,
@@ -33,12 +35,11 @@ EXPERIMENT = "weekly-training"
 MODEL = "elec-fr-demand"
 CHAMPION = "champion"
 REPLAY_DAYS = 28
-DAY = pd.Timedelta(days=1)
 
 # The packages that can change a forecast.
 PACKAGES = ("numpy", "pandas", "scikit-learn", "scipy", "skops")
-# The only class that a model file may contain besides the usual ones of numpy and scikit-learn.
-TRUSTED = ["elec_fr.model.HourlyRidge"]
+# Other processors may round the last digits differently. Published forecasts have one decimal.
+SAME_MW = 1e-6
 
 
 def load(data_commit: str) -> pd.DataFrame:
@@ -53,34 +54,29 @@ def last_complete_day(hours: pd.DataFrame) -> pd.Timestamp:
     return days.index[days["measured"] & (days["end"] == 23)].max()
 
 
-def fit(hours: pd.DataFrame, last_training_day: pd.Timestamp) -> tuple[HourlyRidge, pd.Series]:
-    """Train up to `last_training_day`. Return the model and its forecast of every hour.
+def forecast_all(
+    recipe: Recipe, model: Model, hours: pd.DataFrame, last_training_day: pd.Timestamp
+) -> pd.Series:
+    """Forecast every hour up to the first day that the model can really forecast.
 
     Most of these hours were used for training: the forecasts serve to compare two models hour by
     hour, never to measure an error.
     """
-    features = build_features(hours)
-    complete = features.notna().all(axis=1)
-    model = HourlyRidge()
-    # elec_fr does not return its model, so it is given one to fill.
-    forecast = train_and_predict(hours, features, complete, last_training_day, lambda: model)
-    return model, pd.Series(forecast, index=hours.index[complete])
+    known, features = recipe.inputs(hours, last_training_day + 2 * DAY)
+    return pd.Series(model.predict(features, known["local_hour"]), index=known.index)
 
 
-def forecast_like(model: HourlyRidge, hours: pd.DataFrame, rows: pd.Index) -> pd.Series:
-    features = build_features(hours).loc[rows]
-    return pd.Series(model.predict(features, hours.loc[rows, "local_hour"]), index=rows)
-
-
-def replay_metrics(hours: pd.DataFrame, last_training_day: pd.Timestamp) -> dict[str, float]:
+def replay_metrics(
+    recipe: Recipe, hours: pd.DataFrame, last_training_day: pd.Timestamp
+) -> dict[str, float]:
     """Error of this recipe, trained weekly, on the last 28 days. A replay, not live results.
 
     The new model saw these days, so they cannot judge it. Older models, each trained only on what
     was known at the time, are judged instead.
     """
-    known = hours[hours["local_date"] <= last_training_day]
     first = last_training_day - (REPLAY_DAYS - 1) * DAY
-    rows = comparable(backtest(known, first, last_training_day, retrain="7D"))
+    rows = backtest(recipe, hours, first, last_training_day)
+    rows = rows.dropna(subset=["demand_mw", "forecast_mw", "rte_forecast_mw"])
     ours = score(rows["demand_mw"], rows["forecast_mw"])
     rte = score(rows["demand_mw"], rows["rte_forecast_mw"])
     values = {
@@ -92,12 +88,20 @@ def replay_metrics(hours: pd.DataFrame, last_training_day: pd.Timestamp) -> dict
     return {f"replay_{REPLAY_DAYS}d_{name}": float(value) for name, value in values.items()}
 
 
+def training_hours(recipe: Recipe, hours: pd.DataFrame, last_training_day: pd.Timestamp) -> int:
+    known, _ = recipe.inputs(hours, last_training_day + 2 * DAY)
+    return int((known["demand_mw"].notna() & (known["local_date"] <= last_training_day)).sum())
+
+
 def environment() -> dict[str, str]:
     return {f"package.{name}": installed(name) for name in PACKAGES}
 
 
 def train(
-    data_commit: str, last_training_day: str, folder: Path = state.FOLDER
+    data_commit: str,
+    last_training_day: str,
+    folder: Path = state.FOLDER,
+    recipe: Recipe = RIDGE,
 ) -> tuple[int, dict[str, float]]:
     """Train a model, record the run, and register a version. Return its number and metrics."""
     code = repo_commit()
@@ -106,11 +110,11 @@ def train(
     if day > last_complete_day(hours):
         raise DataError(f"The demand is only complete up to {last_complete_day(hours):%Y-%m-%d}")
 
-    model, forecast = fit(hours, day)
-    metrics = replay_metrics(hours, day)
+    model = recipe.train(hours, day)
+    metrics = replay_metrics(recipe, hours, day)
     content = skops.io.dumps(model, compression=zipfile.ZIP_DEFLATED)
-    stored = forecast_like(skops.io.loads(content, trusted=TRUSTED), hours, forecast.index)
-    if not stored.equals(forecast):
+    stored = skops.io.loads(content, trusted=list(recipe.trusted))
+    if not forecast_all(recipe, stored, hours, day).equals(forecast_all(recipe, model, hours, day)):
         raise DataError("The saved model does not forecast like the trained one")
 
     # Everything that can fail easily is done: only now is something written.
@@ -124,7 +128,7 @@ def train(
     )
     run = client.create_run(
         experiment_id,
-        run_name=f"until-{day:%Y-%m-%d}",
+        run_name=f"{recipe.name}-until-{day:%Y-%m-%d}",
         tags={
             "elec_fr_commit": upstream_commit(),
             "repo_commit": code,
@@ -135,10 +139,12 @@ def train(
         | environment(),
     )
     parameters = {
+        "recipe": recipe.name,
+        "cutoff_hour": recipe.cutoff_hour,
         "model": type(model).__name__,
         "data_commit": data_commit,
         "last_training_day": f"{day:%Y-%m-%d}",
-        "training_hours": sum(int(m[0].n_samples_seen_) for m in model.models.values()),
+        "training_hours": training_hours(recipe, hours, day),
     }
     for name, value in parameters.items():
         client.log_param(run.info.run_id, name, value)
@@ -165,20 +171,28 @@ def register(client, source: str, run_id: str) -> int:
     return number
 
 
-def load_model(folder: Path, version: ModelVersion) -> HourlyRidge:
+def recipe_of(run: Run) -> Recipe:
+    # Version 1 is older than recipes. It is a ridge.
+    return get_recipe(run.data.params.get("recipe", RIDGE.name))
+
+
+def load_model(folder: Path, version: ModelVersion) -> Model:
     """Read a stored model. Unlike pickle, skops refuses any class outside its list."""
-    return skops.io.load(state.artifact(folder, version.source), trusted=TRUSTED)
+    recipe = recipe_of(state.client(folder).get_run(version.run_id))
+    return skops.io.load(state.artifact(folder, version.source), trusted=list(recipe.trusted))
 
 
 def retrain(number: int, folder: Path = state.FOLDER) -> dict[str, float]:
     """Train a version again from what its run recorded, and compare with the stored model."""
     client = state.client(folder)
     version = client.get_model_version(MODEL, str(number))
-    run = client.get_run(version.run_id).data
-    require_same_versions(run.tags)
-    hours = load(run.params["data_commit"])
-    _, again = fit(hours, pd.Timestamp(run.params["last_training_day"]))
-    stored = forecast_like(load_model(folder, version), hours, again.index)
+    run = client.get_run(version.run_id)
+    recipe, params = recipe_of(run), run.data.params
+    require_same_versions(run.data.tags)
+    hours = load(params["data_commit"])
+    day = pd.Timestamp(params["last_training_day"])
+    again = forecast_all(recipe, recipe.train(hours, day), hours, day)
+    stored = forecast_all(recipe, load_model(folder, version), hours, day)
     difference = (again - stored).abs()
     return {
         "hours": len(difference),

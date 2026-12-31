@@ -44,7 +44,7 @@ jobs:
       - run: pytest -n auto -m "not replay"
 
   train:
-    # The same steps as the weekly training, but saved in a temporary repository.
+    # The same steps as the weekly job and the rollback, but saved in a temporary repository.
     strategy:
       fail-fast: false
       matrix:
@@ -55,6 +55,7 @@ jobs:
       run:
         shell: bash
     env:
+      DATA_COMMIT: eaf4f7107221ebbfd809f19a3a2ac05f6dc66bd0
       GIT_AUTHOR_NAME: ci
       GIT_AUTHOR_EMAIL: ci@example.com
       GIT_COMMITTER_NAME: ci
@@ -69,11 +70,18 @@ jobs:
       - run: pip install -e .
       - run: git init -q --bare "$RUNNER_TEMP/remote.git"
       - run: python -m elec_mlops state-clone --url "$RUNNER_TEMP/remote.git"
-      - run: >
-          python -m elec_mlops train --last-training-day 2026-12-27
-          --data-commit eaf4f7107221ebbfd809f19a3a2ac05f6dc66bd0
-      - run: python -m elec_mlops retrain --version 1
-      - run: python -m elec_mlops state-push --message "Train"
+      # Two weeks: the trees are refused, then the ridge is refreshed and rolled back.
+      - run: python -m elec_mlops weekly --data-commit "$DATA_COMMIT" --last-training-day 2026-12-20
+      - run: python -m elec_mlops state-push --message "First week"
+      - run: python -m elec_mlops weekly --data-commit "$DATA_COMMIT" --last-training-day 2026-12-27
+      - run: python -m elec_mlops state-push --message "Second week"
+      - run: python -m elec_mlops rollback --reason "test of the command"
+      - run: python -m elec_mlops state-push --message "Rollback"
+      - run: |
+          python -m elec_mlops status | tee "$RUNNER_TEMP/status.txt"
+          grep -qx "champion_version=1" "$RUNNER_TEMP/status.txt"
+          grep -q "refresh .* 1 -> 3" "$RUNNER_TEMP/status.txt"
+          grep -q "promotion .* refused" "$RUNNER_TEMP/status.txt"
       - run: git -C "$RUNNER_TEMP/remote.git" bundle create "$RUNNER_TEMP/state.bundle" state
       - uses: actions/upload-artifact@v7
         with:
@@ -108,7 +116,8 @@ jobs:
           name: state-${{ matrix.trained-on }}
           path: ${{ runner.temp }}
       - run: python -m elec_mlops state-clone --url "$RUNNER_TEMP/state.bundle"
-      - run: python -m elec_mlops retrain --version 1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: python -m elec_mlops status
+      - run: python -m elec_mlops retrain --version 3 | tee -a "$GITHUB_STEP_SUMMARY"
 
   replay:
     # The published scores must come out of the public files, and a run must be trained again
@@ -116,7 +125,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: ["2025", "2026", again]
+        # Our backtest is tested in four parts, by year and by how often the model is trained.
+        test:
+          - published
+          - again
+          - rules
+          - equals and 2025-D
+          - equals and 2025-7D
+          - equals and 2026-D
+          - equals and 2026-7D
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -127,7 +144,13 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install -e ".[dev]"
-      - run: pytest -m replay -k ${{ matrix.test }}
-      - if: matrix.test != 'again'
+      - run: pytest -m replay -k "${{ matrix.test }}"
+      - if: matrix.test == 'published'
         shell: bash
-        run: python -m elec_mlops reproduce --year ${{ matrix.test }} | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          python -m elec_mlops reproduce --year 2025 | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m elec_mlops reproduce --year 2026 | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: matrix.test == 'rules'
+        shell: bash
+        run: |
+          python -m elec_mlops refreshes --year 2026 | tee -a "$GITHUB_STEP_SUMMARY"
