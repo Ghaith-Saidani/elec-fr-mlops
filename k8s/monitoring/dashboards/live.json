@@ -26,16 +26,27 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
-        "h": 5
+        "w": 4,
+        "h": 6
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
-      "options": {},
+      "options": {
+        "graphMode": "none"
+      },
       "targets": [
         {
           "refId": "A",
@@ -58,18 +69,29 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 6,
+        "x": 4,
         "y": 0,
-        "w": 6,
-        "h": 5
+        "w": 4,
+        "h": 6
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
-      "options": {},
+      "options": {
+        "graphMode": "none"
+      },
       "targets": [
         {
           "refId": "A",
@@ -92,18 +114,33 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
+        "x": 8,
         "y": 0,
-        "w": 6,
-        "h": 5
+        "w": 5,
+        "h": 6
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 129600
+              }
+            ]
+          }
         },
         "overrides": []
       },
-      "options": {},
+      "options": {
+        "graphMode": "none"
+      },
       "targets": [
         {
           "refId": "A",
@@ -126,19 +163,30 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 18,
+        "x": 13,
         "y": 0,
-        "w": 6,
-        "h": 5
+        "w": 11,
+        "h": 6
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
       "options": {
-        "textMode": "name"
+        "textMode": "name",
+        "graphMode": "none",
+        "orientation": "horizontal"
       },
       "targets": [
         {
@@ -163,7 +211,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 6,
         "w": 12,
         "h": 9
       },
@@ -198,7 +246,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 5,
+        "y": 6,
         "w": 12,
         "h": 9
       },

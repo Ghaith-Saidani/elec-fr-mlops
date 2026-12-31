@@ -31,11 +31,22 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
-      "options": {},
+      "options": {
+        "graphMode": "none"
+      },
       "targets": [
         {
           "refId": "A",
@@ -65,12 +76,22 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
       "options": {
-        "textMode": "name"
+        "textMode": "name",
+        "graphMode": "none"
       },
       "targets": [
         {
@@ -101,11 +122,22 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
-      "options": {},
+      "options": {
+        "graphMode": "none"
+      },
       "targets": [
         {
           "refId": "A",
