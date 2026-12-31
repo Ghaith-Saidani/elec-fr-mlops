@@ -6,6 +6,8 @@ The full life of a model, for 0 €: track, compare, promote, serve, monitor, al
 
 > **Work in progress.** Phases 0 to 3 of 8 are built: the published scores are reproduced from public files, models are tracked and can be trained again, written rules decide who is the champion, and an API serves it. See the [plan and decisions](docs/plan.md), and the reports of [phase 0](docs/reports/phase-0-foundations.md), [phase 1](docs/reports/phase-1-tracking.md), [phase 2](docs/reports/phase-2-champion.md) and [phase 3](docs/reports/phase-3-serving.md).
 
+**[Status page](https://ghaith-saidani.github.io/elec-fr-mlops/)**, made every day, in English and [French](https://ghaith-saidani.github.io/elec-fr-mlops/fr/).
+
 ## Run it
 
 You need Python 3.12 and Git (PowerShell commands):
@@ -107,6 +109,26 @@ Measure the detectors on a past year with faults added on purpose, and choose th
 ```
 
 Delays, missed faults and false alarms are in the [phase 6 report](docs/reports/phase-6-drift.md).
+
+## Alerts and status page
+
+Every day, [a workflow](.github/workflows/alerts.yml) looks for drift, missing live forecasts, failed or late jobs and old data. It opens one GitHub issue per problem, closes it when the problem is over, and publishes the status page. The rules are in the [phase 7 report](docs/reports/phase-7-alerts.md).
+
+Show the whole cycle with a test problem that means nothing. The first command opens an issue, the second closes it:
+
+```powershell
+gh workflow run alerts.yml -f test_problem=true
+gh workflow run alerts.yml
+```
+
+Do the same checks on your computer and make the page in the folder `site`. No issue is changed:
+
+```powershell
+.venv\Scripts\python -m elec_mlops state-clone
+.venv\Scripts\python -m elec_mlops drift
+.venv\Scripts\python -m elec_mlops check
+.venv\Scripts\python -m elec_mlops alert --dry-run
+```
 
 ## Data and licences
 
