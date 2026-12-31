@@ -16,7 +16,7 @@ Once a day, a workflow looks for problems, opens one GitHub issue per problem, c
 from elec_mlops import live, live_score, train
 
 scored = live_score.scored_hours(live.read(state_folder), train.load(data_commit))
-live_score.by_day(scored)      # one row per day in Paris
+live_score.by_day(scored)  # one row per day in Paris
 live_score.rolling(scored, 7)  # last 7 calendar days, one row per scored day
 ```
 
