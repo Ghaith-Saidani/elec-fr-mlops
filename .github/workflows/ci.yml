@@ -131,6 +131,8 @@ jobs:
           - again
           - rules
           - drift
+          - api and 2025
+          - api and 2026
           - equals and 2025-D
           - equals and 2025-7D
           - equals and 2026-D
@@ -155,3 +157,49 @@ jobs:
         shell: bash
         run: |
           python -m elec_mlops refreshes --year 2026 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  image:
+    # The image of the real champion, checked without a network and with a read-only file system.
+    # It is not published.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+      - run: python -m elec_mlops state-clone
+      - run: python -m elec_mlops export | tee -a "$GITHUB_OUTPUT"
+        id: export
+      - run: docker build -t "$IMAGE" .
+        env:
+          IMAGE: ${{ steps.export.outputs.image }}
+      - run: |
+          docker run -d --name api --read-only --network none --cap-drop ALL \
+            --security-opt no-new-privileges --cpus 1 --memory 512m "$IMAGE"
+          docker exec -i api python - < serving/smoke.py | tee -a "$GITHUB_STEP_SUMMARY"
+          docker exec api du -smx / 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
+          docker stop api
+          test "$(docker inspect -f '{{.State.ExitCode}}' api)" = 0
+        env:
+          IMAGE: ${{ steps.export.outputs.image }}
+      - if: failure()
+        run: docker logs api
+      # A damaged model must start, but never be ready.
+      - run: |
+          cp -r bundle bundle-damaged
+          printf x >> bundle-damaged/model.skops
+          docker run -d --name damaged --read-only -p 127.0.0.1:8001:8000 \
+            -v "$PWD/bundle-damaged:/app/bundle:ro" "$IMAGE"
+          curl -s --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8001/health
+          curl -s http://127.0.0.1:8001/ready | tee ready.json
+          grep -q sha256 ready.json
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8001/ready)" = 503
+        env:
+          IMAGE: ${{ steps.export.outputs.image }}
