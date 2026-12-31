@@ -133,6 +133,11 @@ def test_exports_the_champion_of_the_state(history, tmp_path, monkeypatch):
     assert champion.check["request"]["target_date"] == "2025-03-29"
     assert champion.check["forecast_mw"] == RIDGE.forecast(stored, history, day).tolist()
 
+    # Another version, only when it is asked for.
+    assert export.export(folder, tmp_path / "bundle-2", 2)["model_version"] == 2
+    with pytest.raises(DataError, match="No version 9"):
+        export.export(folder, tmp_path / "bundle-9", 9)
+
 
 def test_the_example_goes_back_to_a_day_with_every_input(history):
     # The weather of the last two days is not published yet.

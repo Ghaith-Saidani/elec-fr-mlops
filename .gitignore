@@ -18,3 +18,6 @@ credentials*.json
 
 # Exported champions
 /bundle*/
+
+# Programs that are not installed, such as kind
+/.tools/
